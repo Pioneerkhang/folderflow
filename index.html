@@ -1,1 +1,423 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FolderFlow — Phân tích &amp; Chuẩn hóa Google Drive</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
+    <!-- Top Header Bar -->
+    <header class="bg-surface-container-lowest border-b border-outline-variant px-page-margin h-14 flex items-center justify-between gap-4 shrink-0">
+      <!-- Brand & Snapshot Context -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded bg-primary text-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-[18px]">account_tree</span>
+          </div>
+          <span class="font-headline text-headline-md text-on-surface tracking-tight" data-design-text-token="headline-md">FolderFlow</span>
+        </div>
+        <span class="h-4 w-px bg-outline-variant" aria-hidden="true"></span>
+        <div class="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant">
+          <span class="material-symbols-outlined text-[14px] text-on-surface-variant" aria-hidden="true">description</span>
+          <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">drive_snapshot.json</span>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Pills -->
+      <nav aria-label="Chế độ làm việc" class="flex items-center bg-surface-container-low border border-outline-variant rounded p-0.5 gap-0.5">
+        <button type="button" data-mode="templates" class="mode-pill px-3 py-1 rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+          Mẫu sẵn
+        </button>
+        <button type="button" data-mode="sandbox" class="mode-pill px-3 py-1 rounded-sm font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+          Bảng thử nghiệm
+        </button>
+        <button type="button" data-mode="audit" aria-current="page" class="mode-pill px-3 py-1 rounded-sm bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+          Phân tích Drive
+        </button>
+      </nav>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+        <input id="json-upload-input" type="file" accept=".json" class="hidden" aria-label="Chọn tệp drive_snapshot.json">
+        <button id="btn-import-json" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">upload_file</span>
+          <span data-design-text-token="label-md">Nhập JSON</span>
+        </button>
+        <button id="btn-export-report" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">assessment</span>
+          <span data-design-text-token="label-md">Xuất báo cáo</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-Column Workspace -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-[256px_minmax(0,1fr)_340px] gap-gutter-lg p-page-margin items-start">
+
+      <!-- Left Sidebar: Compact Drive Health Summary -->
+      <aside class="flex flex-col gap-gutter-md">
+        <!-- Health Score Card -->
+        <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Sức khỏe cấu trúc</span>
+            <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-warning-dot" aria-hidden="true"></span>
+              <span id="health-status-label" data-design-text-token="label-sm">Cần dọn dẹp</span>
+            </span>
+          </div>
+
+          <div class="flex items-baseline gap-1.5">
+            <span id="health-score-value" class="font-headline text-headline-lg text-primary tabular-nums" data-design-text-token="headline-lg">64</span>
+            <span class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">/ 100</span>
+          </div>
+
+          <!-- Score Bar -->
+          <div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Điểm sức khỏe cấu trúc">
+            <div id="health-score-bar" class="h-full bg-warning-dot rounded-full transition-colors duration-state-change ease-state-change" style="width: 64%;"></div>
+          </div>
+
+          <!-- 4 Metric Cards -->
+          <div class="grid grid-cols-2 gap-gutter-sm pt-1">
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-1">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">File ở cấp 1</span>
+              <span id="metric-root-files" class="font-headline text-headline-md text-error tabular-nums" data-design-text-token="headline-md">8</span>
+            </article>
+
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-1">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Lỗi đặt tên</span>
+              <span id="metric-naming-errors" class="font-headline text-headline-md text-error tabular-nums" data-design-text-token="headline-md">5</span>
+            </article>
+
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-1">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Folder quá tải</span>
+              <span id="metric-overloaded" class="font-headline text-headline-md text-warning tabular-nums" data-design-text-token="headline-md">2</span>
+            </article>
+
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-1">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Trùng dung lượng</span>
+              <span id="metric-duplicates" class="font-headline text-headline-md text-warning tabular-nums" data-design-text-token="headline-md">1</span>
+            </article>
+          </div>
+        </section>
+
+        <!-- Rule Presets Toggle Card -->
+        <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Bộ quy tắc chuẩn</h2>
+            <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">3 presets</span>
+          </div>
+
+          <div class="flex flex-col divide-y divide-outline-variant">
+            <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 first:pt-0 cursor-pointer">
+              <div class="flex flex-col">
+                <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Johnny.Decimal</span>
+                <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">01–09 danh mục số</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" data-preset="johnny-decimal" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-4.5 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change"></span>
+              </button>
+            </label>
+
+            <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">P.A.R.A</span>
+                <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">Projects · Areas</span>
+              </div>
+              <button type="button" role="switch" aria-checked="false" data-preset="para" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-surface-container-high border border-outline-variant transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-0.5 rounded-full bg-surface-container-lowest border border-outline transition-transform duration-state-change ease-state-change"></span>
+              </button>
+            </label>
+
+            <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 last:pb-0 cursor-pointer">
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Tag phẳng</span>
+                <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">YYYY-MM_Tên</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" data-preset="flat-tag" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-4.5 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change"></span>
+              </button>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center Main Panel: Interactive Folder Tree Explorer -->
+      <section class="bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col min-w-0">
+        <!-- Tree Panel Header -->
+        <div class="px-gutter-lg py-3 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">folder_open</span>
+            <h1 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Cấu trúc thư mục kiểm tra</h1>
+          </div>
+
+          <!-- Status Legend -->
+          <div class="flex items-center gap-4">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-success-dot" aria-hidden="true"></span>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Chuẩn</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-warning-dot" aria-hidden="true"></span>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Cảnh báo</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-error-dot" aria-hidden="true"></span>
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Lỗi cần sửa</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tree Body -->
+        <div class="p-gutter-md flex flex-col gap-0.5" role="tree" aria-label="Cây thư mục Google Drive">
+
+          <!-- Root Node -->
+          <div class="flex items-center justify-between gap-3 px-2.5 py-2 rounded bg-surface-container-low border border-outline-variant">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" aria-hidden="true">expand_more</span>
+              <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+              <span class="font-mono text-mono-sm text-on-surface font-medium truncate" data-design-text-token="mono-sm">[Chạm Crew] master folder</span>
+            </div>
+            <span class="font-mono text-mono-xs text-on-surface-variant tabular-nums shrink-0" data-design-text-token="mono-xs">642 mục · 3.84 GB</span>
+          </div>
+
+          <!-- Nested Rows Container -->
+          <div class="pl-4 ml-2.5 border-l border-outline-variant flex flex-col gap-0.5 pt-1">
+
+            <!-- Clean Folder 01 -->
+            <button type="button" data-node-id="folder-01" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+                <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                <span class="font-body text-body-sm text-on-surface truncate" data-design-text-token="body-sm">01 Thông tin tổng quan</span>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[14 file - 18.4 MB]</span>
+                <span class="w-2 h-2 rounded-full bg-success-dot" title="Chuẩn cấu trúc" aria-label="Chuẩn cấu trúc"></span>
+              </div>
+            </button>
+
+            <!-- Clean Folder 03 (Parent for Beevent) -->
+            <div class="flex flex-col gap-0.5">
+              <button type="button" data-node-id="folder-03" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" aria-hidden="true">expand_more</span>
+                  <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                  <span class="font-body text-body-sm text-on-surface truncate" data-design-text-token="body-sm">03 Các dự án</span>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[3 dự án - 640 MB]</span>
+                  <span class="w-2 h-2 rounded-full bg-success-dot" title="Chuẩn cấu trúc" aria-label="Chuẩn cấu trúc"></span>
+                </div>
+              </button>
+
+              <!-- Subfolder Beevent -->
+              <div class="pl-5 ml-2.5 border-l border-outline-variant flex flex-col gap-0.5">
+                <button type="button" data-node-id="folder-03-beevent" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-1.5 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+                    <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <span class="font-body text-body-sm text-on-surface truncate" data-design-text-token="body-sm">Beevent</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[38 file - 210 MB]</span>
+                    <span class="w-2 h-2 rounded-full bg-success-dot" title="Chuẩn cấu trúc" aria-label="Chuẩn cấu trúc"></span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Warning Folder 05 -->
+            <div class="flex flex-col gap-0.5">
+              <button type="button" data-node-id="folder-05" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" aria-hidden="true">expand_more</span>
+                  <span class="material-symbols-outlined text-[18px] text-warning-dot shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                  <span class="font-body text-body-sm text-on-surface truncate" data-design-text-token="body-sm">05 Trạm nhận ảnh nhanh (Hiện trường)</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Trùng .zip</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[420 ảnh - 2.3 GB]</span>
+                  <span class="w-2 h-2 rounded-full bg-warning-dot" title="Cảnh báo trùng lặp" aria-label="Cảnh báo trùng lặp"></span>
+                </div>
+              </button>
+
+              <!-- Duplicate Zip Inside 05 -->
+              <div class="pl-5 ml-2.5 border-l border-outline-variant flex flex-col gap-0.5">
+                <button type="button" data-node-id="file-zip-dup" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-1.5 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-4 shrink-0"></span>
+                    <span class="material-symbols-outlined text-[16px] text-warning-dot shrink-0" aria-hidden="true">folder_zip</span>
+                    <span class="font-mono text-mono-xs text-on-surface-variant truncate" data-design-text-token="mono-xs">RAW_HienTruong_backup (1).zip</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">1.15 GB</span>
+                    <span class="w-2 h-2 rounded-full bg-warning-dot" title="Trùng dung lượng" aria-label="Trùng dung lượng"></span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Clean Folder 06 -->
+            <button type="button" data-node-id="folder-06" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+                <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                <span class="font-body text-body-sm text-on-surface truncate" data-design-text-token="body-sm">06 Các cuốn cẩm nang</span>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[28 tài liệu - 64.2 MB]</span>
+                <span class="w-2 h-2 rounded-full bg-success-dot" title="Chuẩn cấu trúc" aria-label="Chuẩn cấu trúc"></span>
+              </div>
+            </button>
+
+            <!-- Divider for Root Clutter Section -->
+            <div class="pt-2 pb-1 px-2.5 flex items-center justify-between">
+              <span class="font-label text-label-sm text-error uppercase tracking-wider" data-design-text-token="label-sm">File nằm rời ở cấp 1 (Cần phân loại)</span>
+              <span class="font-mono text-mono-xs text-error tabular-nums" data-design-text-token="mono-xs">8 mục</span>
+            </div>
+
+            <!-- Red Error Row 1 (Selected by Default) -->
+            <button type="button" data-node-id="err-caption-beevent" aria-selected="true" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded bg-error-tint border border-error-container transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-4 shrink-0"></span>
+                <span class="material-symbols-outlined text-[18px] text-error-dot shrink-0" aria-hidden="true">article</span>
+                <span class="font-mono text-mono-sm text-on-surface font-medium truncate" data-design-text-token="mono-sm">Caption Beevent tháng 9</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-label text-label-sm" data-design-text-token="label-sm">Cấp 1 · Sai tên</span>
+                <span class="px-2 py-0.5 rounded-sm bg-surface-container-lowest border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[420 KB]</span>
+                <span class="w-2 h-2 rounded-full bg-error-dot" title="Lỗi cấu trúc &amp; đặt tên" aria-label="Lỗi cấu trúc và đặt tên"></span>
+              </div>
+            </button>
+
+            <!-- Red Error Row 2 -->
+            <button type="button" data-node-id="err-kich-ban" aria-selected="false" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded bg-error-tint/60 hover:bg-error-tint border border-transparent hover:border-error-container transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-4 shrink-0"></span>
+                <span class="material-symbols-outlined text-[18px] text-error-dot shrink-0" aria-hidden="true">description</span>
+                <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">kịch bản 5/12</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-label text-label-sm" data-design-text-token="label-sm">Đặt tên không chuẩn</span>
+                <span class="px-2 py-0.5 rounded-sm bg-surface-container-lowest border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[1.2 MB]</span>
+                <span class="w-2 h-2 rounded-full bg-error-dot" title="Lỗi đặt tên" aria-label="Lỗi đặt tên"></span>
+              </div>
+            </button>
+
+            <!-- Red Error Row 3 -->
+            <button type="button" data-node-id="err-budget-final" aria-selected="false" class="tree-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded bg-error-tint/60 hover:bg-error-tint border border-transparent hover:border-error-container transition-colors duration-state-change ease-state-change">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-4 shrink-0"></span>
+                <span class="material-symbols-outlined text-[18px] text-error-dot shrink-0" aria-hidden="true">table_chart</span>
+                <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">Budget_final_v2_CHOT.xlsx</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-label text-label-sm" data-design-text-token="label-sm">Cấp 1</span>
+                <span class="px-2 py-0.5 rounded-sm bg-surface-container-lowest border border-outline-variant font-mono text-mono-xs text-on-surface-variant tabular-nums" data-design-text-token="mono-xs">[890 KB]</span>
+                <span class="w-2 h-2 rounded-full bg-error-dot" title="File lẻ ở cấp 1" aria-label="File lẻ ở cấp 1"></span>
+              </div>
+            </button>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Inspector Panel -->
+      <aside class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+        <!-- Selected Item Header -->
+        <div class="flex flex-col gap-2 pb-3 border-b border-outline-variant">
+          <div class="flex items-center justify-between gap-2">
+            <span id="inspector-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-error-container text-on-error-container font-label text-label-sm" data-design-text-token="label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-error-dot" aria-hidden="true"></span>
+              Lỗi cấu trúc &amp; đặt tên
+            </span>
+            <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">Google Doc</span>
+          </div>
+
+          <h2 id="inspector-title" class="font-headline text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">
+            Caption Beevent tháng 9
+          </h2>
+
+          <div class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Đường dẫn hiện tại</span>
+            <div class="px-2.5 py-1.5 rounded bg-surface-container-low border border-outline-variant">
+              <code id="inspector-path" class="font-mono text-mono-xs text-on-surface break-all" data-design-text-token="mono-xs">/[Chạm Crew] master folder/Caption Beevent tháng 9</code>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detected Errors List -->
+        <div class="flex flex-col gap-2">
+          <h3 class="font-title text-title-sm text-on-surface flex items-center gap-1.5" data-design-text-token="title-sm">
+            <span class="material-symbols-outlined text-[16px] text-error-dot" aria-hidden="true">error</span>
+            <span>Lỗi phát hiện</span>
+          </h3>
+          <ul id="inspector-errors" class="flex flex-col gap-2">
+            <li class="flex items-start gap-2 p-2.5 rounded bg-error-tint border border-error-container">
+              <span class="material-symbols-outlined text-[16px] text-error-dot mt-0.5 shrink-0" aria-hidden="true">close</span>
+              <span class="font-body text-body-sm text-on-error-container" data-design-text-token="body-sm">File lẻ nằm trần ở cấp 1</span>
+            </li>
+            <li class="flex items-start gap-2 p-2.5 rounded bg-error-tint border border-error-container">
+              <span class="material-symbols-outlined text-[16px] text-error-dot mt-0.5 shrink-0" aria-hidden="true">close</span>
+              <span class="font-body text-body-sm text-on-error-container" data-design-text-token="body-sm">Thiếu tiền tố dự án/ngày chuẩn YYYY-MM</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Suggestion Box -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md flex flex-col gap-3">
+          <header class="flex items-center justify-between">
+            <h3 class="font-title text-title-sm text-on-surface flex items-center gap-1.5" data-design-text-token="title-sm">
+              <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">auto_fix_high</span>
+              <span>Gợi ý sửa</span>
+            </h3>
+            <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Tự động chuẩn hóa</span>
+          </header>
+
+          <div class="flex flex-col gap-2.5">
+            <div class="bg-surface-container-lowest border border-outline-variant rounded p-2.5">
+              <span class="block font-label text-label-sm text-on-surface-variant mb-1" data-design-text-token="label-sm">Tên tệp đề xuất</span>
+              <code id="inspector-suggested-name" class="font-mono text-mono-sm text-primary font-medium break-all" data-design-text-token="mono-sm">2026-09_Beevent_Caption</code>
+            </div>
+
+            <div class="bg-surface-container-lowest border border-outline-variant rounded p-2.5">
+              <span class="block font-label text-label-sm text-on-surface-variant mb-1" data-design-text-token="label-sm">Thư mục đích</span>
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[15px] text-success-dot shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                <code id="inspector-target-folder" class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">03 Các dự án &gt; Beevent</code>
+              </div>
+            </div>
+          </div>
+
+          <footer class="flex items-center gap-2 pt-1">
+            <button id="btn-accept-suggestion" data-component-id="button-primary-with-icon" data-component-type="button" data-component-variant="primary" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+              <span data-design-text-token="label-md">Chấp nhận gợi ý</span>
+            </button>
+            <button id="btn-dismiss-suggestion" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center px-3 py-2 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md">Bỏ qua</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Action Feedback Banner (hidden until action) -->
+        <div id="inspector-feedback" hidden class="p-2.5 rounded bg-success-container border border-success text-on-success-container font-body text-body-sm flex items-center gap-2">
+          <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">check_circle</span>
+          <span id="inspector-feedback-text" data-design-text-token="body-sm">Đã áp dụng chuẩn hóa cấu trúc.</span>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
