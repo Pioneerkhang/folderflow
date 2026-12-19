@@ -302,6 +302,19 @@ var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
         '</button>'
       : '';
 
+    var suggestedName = window.FolderFlowNaming
+      ? window.FolderFlowNaming.suggestName(it.name, it.type === 'folder')
+      : it.name;
+    var renameBoxHtml =
+      '<div class="flex flex-col gap-1.5 mt-3 pt-3 border-t border-outline-variant">' +
+        '<h3 class="font-title text-title-sm text-on-surface">Gợi ý tên mới (V1.4)</h3>' +
+        '<input id="inspector-suggested-name" type="text" value="' + escapeHtml(suggestedName) + '" class="w-full px-2 py-1.5 rounded border border-outline-variant bg-surface-container-low font-mono text-xs text-on-surface focus:outline-none focus:border-primary" />' +
+        '<button id="btn-copy-suggested" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary">' +
+          '<span class="material-symbols-outlined text-[14px]">drive_file_rename_outline</span>' +
+          '<span>Copy tên mới</span>' +
+        '</button>' +
+      '</div>';
+    
     var driveSearchUrl = 'https://drive.google.com/drive/search?q=' + encodeURIComponent(it.name);
 
     inspectorEl.innerHTML =
@@ -325,7 +338,8 @@ var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
         '<h3 class="font-title text-title-sm text-on-surface">5 tiêu chí kiểm tra (' + it.errors.length + ' lưu ý)</h3>' +
         '<ul class="flex flex-col gap-1.5">' + lampsHtml + '</ul>' +
       '</div>' +
-      nextStepHtml;
+      nextStepHtml +
+      renameBoxHtml;
 
     var copyBtn = document.getElementById('btn-copy-name');
     if (copyBtn) {
@@ -335,7 +349,17 @@ var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
         });
       });
     }
-
+var copyNewBtn = document.getElementById('btn-copy-suggested');
+    if (copyNewBtn) {
+      copyNewBtn.addEventListener('click', function () {
+        var inp = document.getElementById('inspector-suggested-name');
+        var val = inp ? inp.value : suggestedName;
+        navigator.clipboard.writeText(val).then(function () {
+          copyNewBtn.querySelector('span:last-child').textContent = 'Đã copy tên mới!';
+        });
+      });
+    }
+    
     var pinBtn = document.getElementById('btn-toggle-pin-root');
     if (pinBtn) {
       pinBtn.addEventListener('click', function () {
