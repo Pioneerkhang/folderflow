@@ -1,8 +1,7 @@
-/* FolderFlow — css/style.css (v1.5.1)
- * Pure CSS3 | Tương thích 100% index.html v1.5.1 & js/app.js v1.5.0
- */
+:root {
+  color-scheme: light;
+}
 
-/* 1. Icons (chống tràn/nhảy layout khi font chưa tải xong) */
 .material-symbols-outlined,
 .material-symbols-rounded,
 .material-symbols-sharp,
@@ -18,104 +17,48 @@
   vertical-align: middle;
 }
 
-/* 2. Base & Accessibility */
 [hidden] {
   display: none !important;
 }
 
-html,
-body {
-  overflow-x: clip;
-  -webkit-text-size-adjust: 100%;
-}
-
-/* Focus bàn phím rõ ràng (WCAG AA) */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:focus-visible {
   outline: 2px solid #102A43;
   outline-offset: 2px;
 }
 
-/* 3. Đồng bộ nút trượt Toggle (tránh lỗi translate-x-4.5 không có sẵn trong Tailwind v3) */
-.preset-toggle[aria-checked="true"] .toggle-thumb {
-  transform: translateX(24px);
-}
-
-.preset-toggle[aria-checked="false"] .toggle-thumb {
-  transform: translateX(4px);
-}
-
-/* 4. Vùng chạm an toàn cho các nút động render từ js/app.js */
-[data-nb-left],
-[data-nb-right],
-[data-nb-toggle] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  min-height: 28px;
-}
-
-#ff-exp-close,
-#ff-btn-copy-gs,
-#ff-btn-dl-gs {
-  min-height: 32px;
-}
-
-/* Khung cuộn ngang mượt cho bảng và cây thư mục */
-.overflow-x-auto {
-  -webkit-overflow-scrolling: touch;
-}
-
-/* 5. Floating Checklist Widget */
 .ff-checklist {
   position: fixed;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  right: max(16px, env(safe-area-inset-right));
+  bottom: 16px;
+  right: 16px;
   width: 280px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 32px);
   background: #111827;
   color: #f3f4f6;
-  border: 1px solid #4b5563;
+  border: 1px solid #374151;
   border-radius: 10px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
   z-index: 50;
   overflow: hidden;
   font-size: 13px;
-  line-height: 1.4;
-}
-
-.ff-checklist :where(button, input):focus-visible {
-  outline: 2px solid #93c5fd;
-  outline-offset: 2px;
 }
 
 .ff-checklist-header {
   width: 100%;
-  min-height: 44px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   padding: 10px 14px;
   background: #1f2937;
   color: inherit;
-  font-weight: 600;
   border: none;
   cursor: pointer;
-  transition: background-color 120ms ease-out;
-}
-
-.ff-checklist-header:hover {
-  background: #374151;
 }
 
 .ff-checklist-body {
   padding: 10px 14px;
-  max-height: min(240px, 45vh);
+  max-height: 240px;
   overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #4b5563 #111827;
 }
 
 .ff-checklist.is-collapsed {
@@ -129,10 +72,8 @@ body {
 .ff-checklist-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  min-height: 28px;
-  padding: 4px 0;
-  margin-bottom: 4px;
+  gap: 8px;
+  margin-bottom: 8px;
   cursor: pointer;
 }
 
@@ -140,50 +81,8 @@ body {
   margin-bottom: 0;
 }
 
-.ff-checklist-item input[type="checkbox"] {
-  appearance: auto;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  flex-shrink: 0;
-  accent-color: #60a5fa;
-  cursor: pointer;
-}
-
-/* 6. Mobile & Tablet (< 960px): nhẹ GPU, giảm bóng đổ và tắt blur */
-@media (max-width: 960px) {
-  .ff-checklist {
-    bottom: max(12px, env(safe-area-inset-bottom));
-    right: max(12px, env(safe-area-inset-right));
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-  }
-
-  #ff-export-modal {
-    padding: 12px;
-    backdrop-filter: none;
-  }
-
-  #ff-export-modal > div {
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-    max-height: 92vh;
-  }
-}
-
-/* Mobile nhỏ (< 640px): checklist mở rộng gọn vừa màn hình */
-@media (max-width: 640px) {
-  .ff-checklist:not(.is-collapsed) {
-    left: max(12px, env(safe-area-inset-left));
-    right: max(12px, env(safe-area-inset-right));
-    width: auto;
-    max-width: none;
-  }
-}
-
-/* 7. Tôn trọng thiết lập giảm chuyển động của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -191,27 +90,13 @@ body {
   }
 }
 
-/* 8. Chế độ in báo cáo (Print) */
 @media print {
   .ff-checklist,
   #upload-panel,
+  #sandbox-toast,
+  #ff-global-toast,
   #ff-export-modal,
-  header nav,
-  #btn-import-json,
-  #btn-export-report {
+  #ff-export-fallback-btn {
     display: none !important;
-  }
-
-  html,
-  body {
-    background: #FFFFFF !important;
-    color: #0B1C30 !important;
-    overflow: visible !important;
-  }
-
-  .overflow-x-auto,
-  .overflow-y-auto {
-    overflow: visible !important;
-    max-height: none !important;
   }
 }
