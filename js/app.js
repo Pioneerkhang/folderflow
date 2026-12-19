@@ -1140,7 +1140,286 @@ function renderAnalyzedTree(result, keepSelectedId) {
       saveDraft();
     });
   });
+// =====================================
+  // 3B. V1.3.0-2B: SƠ ĐỒ NHÁNH CHO BẢNG THỬ NGHIỆM (SANDBOX)
+  // =====================================
+  var sandboxViewMode = 'table'; // 'table' | 'tree'
+  var sandboxSelectedRowIdx = 0;
 
+  function getRowIndentLevel(tr) {
+    var firstDiv = tr.querySelector('td > div');
+    if (!firstDiv) return 0;
+    if (firstDiv.classList.contains('pl-12')) return 2;
+    if (firstDiv.classList.contains('pl-7')) return 1;
+    return 0;
+  }
+
+  function readSandboxRows() {
+    var rows = [];
+    tbody.querySelectorAll('tr').forEach(function (tr, idx) {
+      var inputs = tr.querySelectorAll('input');
+      var ownerEl = tr.querySelector('td:nth-child(3) span');
+      rows.push({
+        idx: idx,
+        tr: tr,
+        name: inputs[0] ? inputs[0].value : '',
+        note: inputs[1] ? inputs[1].value : '',
+        owner: ownerEl ? ownerEl.textContent.trim() : 'Team',
+        level: getRowIndentLevel(tr)
+      });
+    });
+    return rows;
+  }
+
+  function getSandboxChildren(allRows, parentIdx, parentLevel) {
+    var children = [];
+    for (var i = parentIdx + 1; i < allRows.length; i++) {
+      if (allRows[i].level <= parentLevel) break;
+      if (allRows[i].level === parentLevel + 1) {
+        children.push(allRows[i]);
+      }
+    }
+    return children;
+  }
+
+  function getSandboxAncestorChain(allRows, targetIdx) {
+    var chain = [];
+    if (!allRows[targetIdx]) return chain;
+    var cur = allRows[targetIdx];
+    chain.unshift(cur);
+    var needLevel = cur.level - 1;
+    for (var i = targetIdx - 1; i >= 0 && needLevel >= 0; i--) {
+      if (allRows[i].level === needLevel) {
+        chain.unshift(allRows[i]);
+        needLevel--;
+      }
+    }
+    return chain;
+  }
+
+  function initSandboxViewSwitcher() {
+    var tableEl = tbody ? tbody.closest('table') : null;
+    if (!tableEl) return;
+    var tableWrapper = tableEl.parentElement;
+    if (!tableWrapper || document.getElementById('sandbox-view-bar')) return;
+
+    // Thanh chuyển đổi [Dạng bảng] | [Sơ đồ nhánh]
+    var bar = document.createElement('div');
+    bar.id = 'sandbox-view-bar';
+    bar.className = 'flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-outline-variant bg-surface-container-low/60 text-xs';
+
+    var label = document.createElement('span');
+    label.className = 'text-on-surface-variant font-label text-[11px]';
+    label.textContent = 'Góc nhìn cấu trúc Sandbox:';
+    bar.appendChild(label);
+
+    var sw = document.createElement('div');
+    sw.className = 'inline-flex items-center rounded border border-outline-variant overflow-hidden bg-surface-container-lowest';
+    bar.appendChild(sw);
+
+    // Khung chứa Sơ đồ nhánh Sandbox
+    var treeContainer = document.createElement('div');
+    treeContainer.id = 'sandbox-tree-view';
+    treeContainer.className = 'p-4 hidden';
+
+    tableWrapper.parentNode.insertBefore(bar, tableWrapper);
+    tableWrapper.parentNode.insertBefore(treeContainer, tableWrapper.nextSibling);
+
+    function renderSwitchButtons() {
+      sw.innerHTML = '';
+      [
+        ['table', 'Dạng bảng'],
+        ['tree', 'Sơ đồ nhánh']
+      ].forEach(function (opt) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        var act = sandboxViewMode === opt[0];
+        b.className = act
+          ? 'px-3 py-1 bg-primary text-on-primary font-label text-[11px]'
+          : 'px-3 py-1 text-on-surface-variant hover:text-on-surface font-label text-[11px]';
+        b.textContent = opt[1];
+        b.addEventListener('click', function () {
+          sandboxViewMode = opt[0];
+          syncSandboxView();
+        });
+        sw.appendChild(b);
+      });
+    }
+
+    function renderSandboxTree() {
+      var rows = readSandboxRows();
+      if (!rows.length) {
+        treeContainer.innerHTML = '<p class="text-sm text-on-surface-variant text-center py-6">Chưa có thư mục nào trong Bảng thử nghiệm.</p>';
+        return;
+      }
+      if (sandboxSelectedRowIdx >= rows.length) sandboxSelectedRowIdx = 0;
+
+      var chain = getSandboxAncestorChain(rows, sandboxSelectedRowIdx);
+      var activeRow = rows[sandboxSelectedRowIdx];
+
+      treeContainer.innerHTML = '';
+
+      var layout = document.createElement('div');
+      layout.className = 'flex flex-col lg:flex-row gap-3';
+
+      // Bên trái: Các cột nhánh cấp 1 -> 2 -> 3
+      var colsWrap = document.createElement('div');
+      colsWrap.className = 'flex gap-2 overflow-x-auto pb-2 flex-1';
+
+      var colConfigs = [
+        { level: 0, title: 'Cấp 1 (Gốc)', items: rows.filter(function (r) { return r.level === 0; }) }
+      ];
+      chain.forEach(function (node) {
+        if (node.level < 2) {
+          var kids = getSandboxChildren(rows, node.idx, node.level);
+          if (kids.length > 0) {
+            colConfigs.push({
+              level: node.level + 1,
+              title: 'Cấp ' + (node.level + 2) + ' (' + node.name + ')',
+              items: kids
+            });
+          }
+        }
+      });
+
+      colConfigs.forEach(function (cfg) {
+        var col = document.createElement('div');
+        col.className = 'w-[215px] shrink-0 flex flex-col gap-1.5 p-2 rounded bg-surface-container-low border border-outline-variant';
+
+        var head = document.createElement('div');
+        head.className = 'text-[11px] font-mono text-on-surface-variant pb-1 border-b border-outline-variant truncate';
+        head.title = cfg.title;
+        head.textContent = cfg.title;
+        col.appendChild(head);
+
+        cfg.items.forEach(function (item) {
+          var isPicked = item.idx === sandboxSelectedRowIdx || chain.some(function (c) { return c.idx === item.idx; });
+          var hasKids = getSandboxChildren(rows, item.idx, item.level).length > 0;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left flex flex-col gap-1 px-2.5 py-2 rounded border transition-colors ' +
+            (item.idx === sandboxSelectedRowIdx
+              ? 'bg-primary text-on-primary border-primary'
+              : (isPicked
+                ? 'bg-surface-container border-primary/50 text-on-surface'
+                : 'bg-surface-container-lowest border-outline-variant text-on-surface hover:border-primary'));
+          btn.innerHTML =
+            '<div class="flex items-center justify-between gap-1">' +
+              '<span class="flex items-center gap-1 min-w-0">' +
+                '<span class="material-symbols-outlined text-[15px] shrink-0">folder</span>' +
+                '<span class="font-mono text-[11px] truncate">' + escapeHtml(item.name || '(Chưa đặt tên)') + '</span>' +
+              '</span>' +
+              (hasKids ? '<span class="material-symbols-outlined text-[14px] shrink-0">chevron_right</span>' : '') +
+            '</div>' +
+            '<div class="flex items-center justify-between text-[10px] opacity-80">' +
+              '<span>' + escapeHtml(item.owner) + '</span>' +
+              '<span class="font-mono">C' + (item.level + 1) + '</span>' +
+            '</div>';
+
+          btn.addEventListener('click', function () {
+            sandboxSelectedRowIdx = item.idx;
+            renderSandboxTree();
+          });
+          col.appendChild(btn);
+        });
+
+        colsWrap.appendChild(col);
+      });
+
+      layout.appendChild(colsWrap);
+
+      // Bên phải: Inspector chỉnh nhanh node đang chọn (ghi thẳng về tbody)
+      var side = document.createElement('div');
+      side.className = 'w-full lg:w-[270px] shrink-0 flex flex-col gap-2 p-3 rounded bg-surface-container-lowest border border-outline-variant';
+      side.innerHTML =
+        '<div class="text-[11px] font-mono text-primary uppercase">Chỉnh sửa nhánh · Cấp ' + (activeRow.level + 1) + '</div>' +
+        '<label class="flex flex-col gap-1 text-xs">' +
+          '<span class="text-on-surface-variant">Tên thư mục / file</span>' +
+          '<input id="sb-edit-name" type="text" value="' + escapeHtml(activeRow.name) + '" class="px-2 py-1.5 rounded border border-outline-variant font-mono text-xs bg-surface-container-low focus:outline-none focus:border-primary" />' +
+        '</label>' +
+        '<label class="flex flex-col gap-1 text-xs">' +
+          '<span class="text-on-surface-variant">Bỏ gì vào đây?</span>' +
+          '<textarea id="sb-edit-note" rows="3" class="px-2 py-1.5 rounded border border-outline-variant text-xs bg-surface-container-low focus:outline-none focus:border-primary">' + escapeHtml(activeRow.note) + '</textarea>' +
+        '</label>' +
+        '<div class="flex flex-col gap-1.5 pt-1">' +
+          (activeRow.level < 2
+            ? '<button id="sb-btn-add-child" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-primary text-on-primary text-xs hover:opacity-90">+ Thêm nhánh con</button>'
+            : '') +
+          '<button id="sb-btn-del" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-surface-container-low border border-outline-variant text-error-dot text-xs hover:bg-error-tint">Xóa nhánh này</button>' +
+        '</div>';
+
+      layout.appendChild(side);
+      treeContainer.appendChild(layout);
+
+      var nameInput = document.getElementById('sb-edit-name');
+      var noteInput = document.getElementById('sb-edit-note');
+      var addChildBtn = document.getElementById('sb-btn-add-child');
+      var delNodeBtn = document.getElementById('sb-btn-del');
+
+      if (nameInput) {
+        nameInput.addEventListener('input', function () {
+          var rowInputs = activeRow.tr.querySelectorAll('input');
+          if (rowInputs[0]) rowInputs[0].value = nameInput.value;
+          saveDraft();
+        });
+      }
+      if (noteInput) {
+        noteInput.addEventListener('input', function () {
+          var rowInputs = activeRow.tr.querySelectorAll('input');
+          if (rowInputs[1]) rowInputs[1].value = noteInput.value;
+          saveDraft();
+        });
+      }
+      if (addChildBtn) {
+        addChildBtn.addEventListener('click', function () {
+          activeRow.tr.insertAdjacentHTML('afterend', createRowHtml('00 Nhánh con mới', 'Mô tả ngắn nội dung lưu trữ', 'Team', activeRow.level + 1));
+          sandboxSelectedRowIdx = activeRow.idx + 1;
+          saveDraft();
+          renderSandboxTree();
+        });
+      }
+      if (delNodeBtn) {
+        delNodeBtn.addEventListener('click', function () {
+          if (tbody.querySelectorAll('tr').length <= 1) return;
+          activeRow.tr.remove();
+          sandboxSelectedRowIdx = Math.max(0, activeRow.idx - 1);
+          saveDraft();
+          renderSandboxTree();
+        });
+      }
+    }
+
+    function syncSandboxView() {
+      renderSwitchButtons();
+      if (sandboxViewMode === 'tree') {
+        tableWrapper.classList.add('hidden');
+        treeContainer.classList.remove('hidden');
+        renderSandboxTree();
+      } else {
+        treeContainer.classList.add('hidden');
+        tableWrapper.classList.remove('hidden');
+      }
+    }
+
+    // Tự cập nhật cây khi đổi mẫu template hoặc thêm thư mục gốc
+    document.getElementById('btn-add-root').addEventListener('click', function () {
+      if (sandboxViewMode === 'tree') {
+        sandboxSelectedRowIdx = tbody.querySelectorAll('tr').length - 1;
+        renderSandboxTree();
+      }
+    });
+    templatePills.forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        if (sandboxViewMode === 'tree') {
+          sandboxSelectedRowIdx = 0;
+          renderSandboxTree();
+        }
+      });
+    });
+
+    syncSandboxView();
+  }
+  
   // Export action buttons
   document.querySelectorAll('.export-action').forEach(function (btn) {
     btn.addEventListener('click', function () {
