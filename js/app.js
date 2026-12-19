@@ -99,28 +99,97 @@ function updateDashboardMetrics(m) {
     }
   }
 
+var currentAnalyzedResult = null;
+  var currentFilter = 'all'; // 'all' | 'issues' | 'root-file' | 'naming' | 'overloaded' | 'duplicate'
+
+  function filterAnalyzedItems(items, mode) {
+    if (mode === 'issues') return items.filter(function (it) { return it.errors.length > 0; });
+    if (mode === 'root-file') return items.filter(function (it) { return it.type !== 'folder' && it.depth === 1; });
+    if (mode === 'naming') return items.filter(function (it) { return it.errors.some(function (e) { return e.indexOf('từ khóa') !== -1 || e.indexOf('gạch dưới') !== -1; }); });
+    if (mode === 'overloaded') return items.filter(function (it) { return it.errors.some(function (e) { return e.indexOf('quá tải') !== -1; }); });
+    if (mode === 'duplicate') return items.filter(function (it) { return it.errors.some(function (e) { return e.indexOf('trùng') !== -1; }); });
+    return items;
+  }
+
+  function bindMetricCardFilters() {
+    var map = [
+      ['metric-root-files', 'root-file'],
+      ['metric-naming-errors', 'naming'],
+      ['metric-overloaded', 'overloaded'],
+      ['metric-duplicates', 'duplicate']
+    ];
+    map.forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      var card = el ? el.closest('article') : null;
+      if (!card || card.dataset.filterBound) return;
+      card.dataset.filterBound = '1';
+      card.classList.add('cursor-pointer', 'hover:border-primary', 'transition-colors');
+      card.title = 'Bấm để lọc danh sách này';
+      card.addEventListener('click', function () {
+        if (!currentAnalyzedResult) return;
+        currentFilter = pair[1];
+        renderAnalyzedTree(currentAnalyzedResult);
+      });
+    });
+  }
+
   function renderAnalyzedTree(result) {
     if (!auditTreeEl || !inspectorEl) return;
-    var items = result.items || [];
-    // Chỉ hiển thị mặc định cấp 0-2 cho thoáng mắt, có nút "Hiện thêm" nếu quá nhiều
-    var visible = items.filter(function (it) { return it.depth <= 2; });
-    var shownLimit = 200;
-    var slice = visible.slice(0, shownLimit);
+    currentAnalyzedResult = result;
+    bindMetricCardFilters();
+
+    var allItems = (result.items || []).filter(function (it) { return it.depth <= 10; });
+    var filtered = filterAnalyzedItems(allItems, currentFilter);
+    var issueCount = allItems.filter(function (it) { return it.errors.length > 0; }).length;
+    var rootFileCount = allItems.filter(function (it) { return it.type !== 'folder' && it.depth === 1; }).length;
 
     auditTreeEl.innerHTML = '';
 
+    // Thanh tiêu đề + 3 nút lọc nhanh
     var header = document.createElement('div');
-    header.className = 'flex items-center justify-between gap-2 px-2.5 py-2 mb-1 rounded bg-surface-container-low border border-outline-variant text-xs';
-    header.innerHTML =
-      '<span class="font-medium text-on-surface">Kết quả phân tích (' + result.metrics.totalItems + ' mục)</span>' +
-      '<span class="font-mono text-on-surface-variant">Đang hiển thị cấp 0–2 (' + slice.length + '/' + visible.length + ')</span>';
+    header.className = 'flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 mb-2 rounded bg-surface-container-low border border-outline-variant text-xs';
+
+    var info = document.createElement('span');
+    info.className = 'font-medium text-on-surface';
+    info.textContent = 'Đang xem: ' + filtered.length + ' / ' + allItems.length + ' mục (cấp 0–10)';
+    header.appendChild(info);
+
+    var filterGroup = document.createElement('div');
+    filterGroup.className = 'flex flex-wrap items-center gap-1';
+
+    [
+      ['all', 'Tất cả (' + allItems.length + ')'],
+      ['issues', 'Lỗi & cảnh báo (' + issueCount + ')'],
+      ['root-file', 'File cấp 1 (' + rootFileCount + ')']
+    ].forEach(function (opt) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      var active = currentFilter === opt[0];
+      b.className = active
+        ? 'px-2 py-1 rounded bg-primary text-on-primary font-label text-[11px]'
+        : 'px-2 py-1 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-label text-[11px]';
+      b.textContent = opt[1];
+      b.addEventListener('click', function () {
+        currentFilter = opt[0];
+        renderAnalyzedTree(result);
+      });
+      filterGroup.appendChild(b);
+    });
+
+    header.appendChild(filterGroup);
     auditTreeEl.appendChild(header);
 
     var list = document.createElement('div');
-    list.className = 'flex flex-col gap-0.5';
+    list.className = 'flex flex-col gap-0.5 max-h-[68vh] overflow-y-auto pr-1';
 
-    slice.forEach(function (it) {
-      var pad = it.depth * 14;
+    if (!filtered.length) {
+      list.innerHTML = '<p class="p-4 text-sm text-on-surface-variant text-center">Không có mục nào thuộc bộ lọc này.</p>';
+      auditTreeEl.appendChild(list);
+      return;
+    }
+
+    filtered.forEach(function (it) {
+      var pad = currentFilter === 'all' ? it.depth * 14 : 0;
       var dotClass = it.status === 'ok' ? 'bg-success-dot' : (it.status === 'warn' ? 'bg-warning-dot' : 'bg-error-dot');
       var icon = it.type === 'folder' ? 'folder' : 'description';
 
@@ -134,6 +203,7 @@ function updateDashboardMetrics(m) {
           '<span class="font-mono text-mono-xs text-on-surface truncate">' + it.name + '</span>' +
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0">' +
+          '<span class="font-mono text-[10px] text-on-surface-variant">C' + it.depth + '</span>' +
           (it.type !== 'folder' ? '<span class="font-mono text-[10px] text-on-surface-variant">' + window.FolderFlowAnalyzer.formatBytes1024(it.size) + '</span>' : '') +
           '<span class="w-2 h-2 rounded-full ' + dotClass + '"></span>' +
         '</div>';
@@ -150,11 +220,24 @@ function updateDashboardMetrics(m) {
             '<span class="font-mono text-mono-xs text-primary uppercase">' + it.type + ' · cấp ' + it.depth + '</span>' +
             '<h2 class="font-headline text-headline-md text-on-surface break-words">' + it.name + '</h2>' +
             '<code class="font-mono text-mono-xs bg-surface-container-low p-2 rounded border border-outline-variant break-all">' + it.path + '</code>' +
+            '<button id="btn-copy-path" type="button" class="mt-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm hover:opacity-90">' +
+              '<span class="material-symbols-outlined text-[14px]">content_copy</span>' +
+              '<span>Copy đường dẫn để tìm trên Drive</span>' +
+            '</button>' +
           '</div>' +
           '<div class="flex flex-col gap-2 mt-2">' +
             '<h3 class="font-title text-title-sm text-on-surface">Kiểm tra (' + it.errors.length + ' lưu ý)</h3>' +
             '<ul class="flex flex-col gap-1.5">' + errHtml + '</ul>' +
           '</div>';
+
+        var copyBtn = document.getElementById('btn-copy-path');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', function () {
+            navigator.clipboard.writeText(it.path).then(function () {
+              copyBtn.querySelector('span:last-child').textContent = 'Đã copy đường dẫn!';
+            });
+          });
+        }
       });
 
       list.appendChild(btn);
