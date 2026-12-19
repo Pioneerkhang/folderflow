@@ -15,7 +15,7 @@
 <body class="bg-surface text-on-surface font-body antialiased">
   <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
-    <!-- Top Header Bar (Dùng chung cho cả 2 màn hình) -->
+    <!-- Top Header Bar (Dùng chung cho cả 3 màn hình) -->
     <header class="bg-surface-container-lowest border-b border-outline-variant px-page-margin h-14 flex items-center justify-between gap-4 shrink-0">
       <!-- Brand & Context -->
       <div class="flex items-center gap-3 min-w-0">
@@ -47,7 +47,7 @@
 
       <!-- Right Action Buttons -->
       <div class="flex items-center gap-2 shrink-0">
-        <input id="json-upload-input" type="file" accept=".json" class="hidden" aria-label="Chọn tệp drive_snapshot.json">
+        <input id="json-upload-input" type="file" accept=".json" multiple class="hidden" aria-label="Chọn tệp drive_snapshot.json">
         <button id="btn-import-json" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
           <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">upload_file</span>
           <span data-design-text-token="label-md">Nhập JSON</span>
@@ -64,8 +64,32 @@
     <!-- ===================================== -->
     <main id="view-audit" class="flex-1 grid grid-cols-1 lg:grid-cols-[256px_minmax(0,1fr)_340px] gap-gutter-lg p-page-margin items-start">
 
-      <!-- Left Sidebar: Compact Drive Health Summary -->
+      <!-- Left Sidebar: Upload Status + Compact Drive Health Summary -->
       <aside class="flex flex-col gap-gutter-md">
+
+        <!-- Uploaded Files & RAM Privacy Warning Card -->
+        <section id="upload-panel" class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">File đã tải lên</h2>
+            <span id="upload-spinner" hidden class="inline-flex items-center gap-1 font-label text-label-sm text-primary">
+              <span class="material-symbols-outlined text-[14px] animate-spin" aria-hidden="true">progress_activity</span>
+              <span>Đang phân tích</span>
+            </span>
+          </div>
+
+          <label class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-low text-on-surface border border-dashed border-outline-variant hover:border-primary font-label text-label-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">add</span>
+            <span>Chọn file .json</span>
+            <input id="json-file-input" type="file" accept=".json" multiple class="hidden" aria-label="Tải nhiều tệp JSON snapshot">
+          </label>
+
+          <ul id="uploaded-file-list" class="flex flex-col gap-1 font-mono text-mono-xs text-on-surface-variant empty:hidden"></ul>
+
+          <p class="p-2 rounded bg-warning-container/60 border border-warning-dot/30 font-body text-[11px] leading-snug text-on-warning-container">
+            Toàn bộ file sẽ bị xóa nếu tắt trình duyệt (dữ liệu chỉ xử lý trên RAM máy bạn).
+          </p>
+        </section>
+
         <!-- Health Score Card -->
         <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
           <div class="flex items-center justify-between gap-2">
@@ -86,8 +110,20 @@
             <div id="health-score-bar" class="h-full bg-warning-dot rounded-full transition-colors duration-state-change ease-state-change" style="width: 64%;"></div>
           </div>
 
-          <!-- 4 Metric Cards -->
+          <!-- 6 Metric Cards -->
           <div class="grid grid-cols-2 gap-gutter-sm pt-1">
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-0.5">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Tổng số mục</span>
+              <span id="metric-total-items" class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">0</span>
+              <span id="metric-items-split" class="font-mono text-[10px] text-on-surface-variant tabular-nums">0 folder · 0 file</span>
+            </article>
+
+            <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-0.5">
+              <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Tổng dung lượng</span>
+              <span id="metric-total-size" class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">0 GB</span>
+              <span class="font-mono text-[10px] text-on-surface-variant">Chuẩn 1024</span>
+            </article>
+
             <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-lowest border border-outline-variant rounded p-2.5 flex flex-col justify-between gap-1">
               <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">File ở cấp 1</span>
               <span id="metric-root-files" class="font-headline text-headline-md text-error tabular-nums" data-design-text-token="headline-md">8</span>
@@ -109,49 +145,9 @@
             </article>
           </div>
         </section>
-
-        <!-- Rule Presets Toggle Card -->
-        <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-          <div class="flex items-center justify-between">
-            <h2 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Bộ quy tắc chuẩn</h2>
-            <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">3 presets</span>
-          </div>
-
-          <div class="flex flex-col divide-y divide-outline-variant">
-            <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 first:pt-0 cursor-pointer">
-              <div class="flex flex-col">
-                <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Johnny.Decimal</span>
-                <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">01–09 danh mục số</span>
-              </div>
-              <button type="button" role="switch" aria-checked="true" data-preset="johnny-decimal" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-4.5 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change"></span>
-              </button>
-            </label>
-
-            <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
-              <div class="flex flex-col">
-                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">P.A.R.A</span>
-                <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">Projects · Areas</span>
-              </div>
-              <button type="button" role="switch" aria-checked="false" data-preset="para" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-surface-container-high border border-outline-variant transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-0.5 rounded-full bg-surface-container-lowest border border-outline transition-transform duration-state-change ease-state-change"></span>
-              </button>
-            </label>
-
-            <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 last:pb-0 cursor-pointer">
-              <div class="flex flex-col">
-                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Tag phẳng</span>
-                <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">YYYY-MM_Tên</span>
-              </div>
-              <button type="button" role="switch" aria-checked="true" data-preset="flat-tag" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-4.5 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change"></span>
-              </button>
-            </label>
-          </div>
-        </section>
       </aside>
 
-      <!-- Center Main Panel: Interactive Folder Tree Explorer -->
+      <!-- Center Main Panel: Interactive Folder Tree Explorer (Mặc định hiển thị Handbook khi chưa nạp JSON) -->
       <section class="bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col min-w-0">
         <!-- Tree Panel Header -->
         <div class="px-gutter-lg py-3 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
@@ -178,7 +174,7 @@
         </div>
 
         <!-- Tree Body -->
-        <div class="p-gutter-md flex flex-col gap-0.5" role="tree" aria-label="Cây thư mục Google Drive">
+        <div id="audit-tree" class="p-gutter-md flex flex-col gap-0.5" role="tree" aria-label="Cây thư mục Google Drive">
 
           <!-- Root Node -->
           <div class="flex items-center justify-between gap-3 px-2.5 py-2 rounded bg-surface-container-low border border-outline-variant">
@@ -333,7 +329,7 @@
       </section>
 
       <!-- Right Inspector Panel -->
-      <aside class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+      <aside id="audit-inspector" class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
         <!-- Selected Item Header -->
         <div class="flex flex-col gap-2 pb-3 border-b border-outline-variant">
           <div class="flex items-center justify-between gap-2">
@@ -387,7 +383,7 @@
           <div class="flex flex-col gap-2.5">
             <div class="bg-surface-container-lowest border border-outline-variant rounded p-2.5">
               <span class="block font-label text-label-sm text-on-surface-variant mb-1" data-design-text-token="label-sm">Tên tệp đề xuất</span>
-              <code id="inspector-suggested-name" class="font-mono text-mono-sm text-primary font-medium break-all" data-design-text-token="mono-sm">2026-09_Beevent_Caption</code>
+              <code id="inspector-suggested-name" class="font-mono text-mono-sm text-primary font-medium break-all" data-design-text-token="mono-sm">2026-09 Beevent Caption</code>
             </div>
 
             <div class="bg-surface-container-lowest border border-outline-variant rounded p-2.5">
@@ -420,7 +416,72 @@
     </main>
 
     <!-- ======================================= -->
-    <!-- MÀN HÌNH 2: BẢNG THỬ NGHIỆM (SANDBOX)   -->
+    <!-- MÀN HÌNH 2: MẪU SẴN (TEMPLATES)         -->
+    <!-- ======================================= -->
+    <main id="view-templates" hidden class="flex-1 grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-gutter-lg p-page-margin max-w-[1360px] w-full mx-auto items-start">
+
+      <!-- Rule Presets Toggle Card (Chuyển từ Phân tích Drive sang) -->
+      <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Bộ quy tắc chuẩn</h2>
+          <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">3 presets</span>
+        </div>
+
+        <div class="flex flex-col divide-y divide-outline-variant">
+          <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 first:pt-0 cursor-pointer">
+            <div class="flex flex-col">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Johnny.Decimal</span>
+              <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">01–09 danh mục số</span>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-preset="johnny-decimal" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-4.5 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change"></span>
+            </button>
+          </label>
+
+          <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 cursor-pointer">
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">P.A.R.A</span>
+              <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">Projects · Areas</span>
+            </div>
+            <button type="button" role="switch" aria-checked="false" data-preset="para" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-surface-container-high border border-outline-variant transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-0.5 rounded-full bg-surface-container-lowest border border-outline transition-transform duration-state-change ease-state-change"></span>
+            </button>
+          </label>
+
+          <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center justify-between gap-3 py-2.5 last:pb-0 cursor-pointer">
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Tag phẳng</span>
+              <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">YYYY-MM Tên</span>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-preset="flat-tag" class="preset-toggle relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="toggle-thumb inline-block h-3.5 w-3.5 translate-x-4.5 rounded-full bg-on-primary transition-transform duration-state-change ease-state-change"></span>
+            </button>
+          </label>
+        </div>
+      </section>
+
+      <!-- Placeholder: Naming Builder & So sánh Trước - Sau -->
+      <div class="flex flex-col gap-gutter-md">
+        <section id="naming-builder-slot" class="bg-surface-container-lowest border border-dashed border-outline-variant rounded-md p-gutter-lg flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">drag_indicator</span>
+            <h2 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">Naming Builder (kéo-thả đặt tên)</h2>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-variant">
+            Khay thẻ cố định ngăn cách bằng khoảng trắng: <code class="font-mono text-mono-xs">[YYYY-MM] [Tag] [Tên dự án] [Loại tài liệu] [Phiên bản] [Phụ trách]</code> — sẽ lắp logic kéo-thả ở bước tiếp theo.
+          </p>
+        </section>
+
+        <section class="bg-surface-container-lowest border border-dashed border-outline-variant rounded-md p-gutter-lg flex flex-col gap-1">
+          <h2 class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">So sánh Trước – Sau (Diff View)</h2>
+          <p class="font-body text-body-sm text-on-surface-variant">Chỗ chừa sẵn để đặt cây Drive hiện tại cạnh mẫu chuẩn mới ở Giai đoạn 3.</p>
+        </section>
+      </div>
+
+    </main>
+
+    <!-- ======================================= -->
+    <!-- MÀN HÌNH 3: BẢNG THỬ NGHIỆM (SANDBOX)   -->
     <!-- ======================================= -->
     <main id="view-sandbox" hidden class="flex-1 flex flex-col gap-gutter-lg p-page-margin max-w-[1360px] w-full mx-auto">
 
@@ -535,7 +596,7 @@
                   </div>
                 </td>
                 <td class="py-2 px-3">
-                  <input type="text" value="Mỗi sự kiện 1 thư mục con đặt tên theo YYYY-MM_TênSựKiện" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <input type="text" value="Mỗi sự kiện 1 thư mục con đặt tên theo YYYY-MM TênSựKiện" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 </td>
                 <td class="py-2 px-3">
                   <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Leader</span>
@@ -552,14 +613,14 @@
                 </td>
               </tr>
 
-              <!-- Row 3: Child 2026-09_Beevent -->
+              <!-- Row 3: Child 2026-09 Beevent -->
               <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
                 <td class="py-2 pl-4 pr-3">
                   <div class="flex items-center gap-2 pl-7 border-l-2 border-outline-variant ml-2">
                     <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
                     <span class="w-2 h-2 rounded-full bg-success-dot shrink-0" aria-hidden="true"></span>
                     <span class="material-symbols-outlined text-[17px] text-on-surface-variant shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
-                    <input type="text" value="2026-09_Beevent" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <input type="text" value="2026-09 Beevent" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   </div>
                 </td>
                 <td class="py-2 px-3">
@@ -580,14 +641,14 @@
                 </td>
               </tr>
 
-              <!-- Row 4: Child 01_AnhChinhMau -->
+              <!-- Row 4: Child 01 AnhChinhMau -->
               <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
                 <td class="py-2 pl-4 pr-3">
                   <div class="flex items-center gap-2 pl-12 border-l-2 border-outline-variant ml-2">
                     <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
                     <span class="w-2 h-2 rounded-full bg-warning-dot shrink-0" aria-hidden="true"></span>
                     <span class="material-symbols-outlined text-[17px] text-on-surface-variant shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
-                    <input type="text" value="01_AnhChinhMau" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <input type="text" value="01 AnhChinhMau" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   </div>
                 </td>
                 <td class="py-2 px-3">
@@ -671,7 +732,7 @@
                     <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
                     <span class="w-2 h-2 rounded-full bg-error-dot shrink-0" aria-hidden="true"></span>
                     <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">description</span>
-                    <input type="text" value="README_QuyTacDatTen.md" aria-label="Tên tệp mẫu" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <input type="text" value="README QuyTacDatTen.md" aria-label="Tên tệp mẫu" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   </div>
                 </td>
                 <td class="py-2 px-3">
@@ -714,6 +775,16 @@
 
   </div>
 
+  <!-- Floating Checklist Widget (Hiện xuyên suốt 3 tab, thu gọn mặc định) -->
+  <aside id="floating-checklist" class="ff-checklist is-collapsed" aria-label="Checklist hướng dẫn">
+    <button id="checklist-toggle" type="button" class="ff-checklist-header">
+      <span>Checklist <strong id="checklist-progress">0/5</strong></span>
+      <span id="checklist-arrow">▲</span>
+    </button>
+    <div id="checklist-body" class="ff-checklist-body"></div>
+  </aside>
+
+  <script src="js/data-handbook.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
