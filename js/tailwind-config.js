@@ -40,14 +40,14 @@ globalThis.tailwind.config = {
         'error-container': '#FEE2E2',
         'on-error-container': '#93000B',
         'error-dot': '#DC2626',
-        'error-tint': '#FEF2F2',
+        'error-tint': '#FEF2F2'
       },
       borderRadius: {
         'sm': '4px',
         'DEFAULT': '6px',
         'md': '8px',
         'lg': '12px',
-        'full': '9999px',
+        'full': '9999px'
       },
       spacing: {
         'gutter-xs': '4px',
@@ -56,14 +56,14 @@ globalThis.tailwind.config = {
         'gutter-lg': '16px',
         'gutter-xl': '24px',
         'section': '32px',
-        'page-margin': '20px',
+        'page-margin': '20px'
       },
       fontFamily: {
-        'headline': ['"Afacad Flux"', 'sans-serif'],
-        'title': ['"Commissioner"', 'sans-serif'],
-        'body': ['"Commissioner"', 'sans-serif'],
-        'label': ['"Commissioner"', 'sans-serif'],
-        'mono': ['"Source Code Pro"', 'monospace'],
+        'headline': ['"Afacad Flux"', 'system-ui', '-apple-system', 'sans-serif'],
+        'title': ['"Commissioner"', 'system-ui', '-apple-system', 'sans-serif'],
+        'body': ['"Commissioner"', 'system-ui', '-apple-system', 'sans-serif'],
+        'label': ['"Commissioner"', 'system-ui', '-apple-system', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
       },
       fontSize: {
         'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
@@ -75,21 +75,23 @@ globalThis.tailwind.config = {
         'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
         'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
         'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
-        'mono-xs': ['12px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-xs': ['12px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }]
       },
       transitionDuration: {
         'state-change': '100ms',
-        'surface-enter': '180ms',
+        'surface-enter': '180ms'
       },
       transitionDelay: {
         'state-change': '0ms',
-        'surface-enter': '0ms',
+        'surface-enter': '0ms'
       },
       transitionTimingFunction: {
         'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
-      },
-    },
-  },
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)'
+      }
+    }
+  }
 };
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = globalThis.tailwind.config;
+}
