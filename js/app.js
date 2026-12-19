@@ -1,4 +1,54 @@
 (function () {
+  // =====================================
+  // 0. CHUYỂN CHẾ ĐỘ (HEADER TABS)
+  // =====================================
+  var viewAudit = document.getElementById('view-audit');
+  var viewSandbox = document.getElementById('view-sandbox');
+  var headerFileName = document.getElementById('header-file-name');
+  var headerFileIcon = document.getElementById('header-file-icon');
+  var modePills = document.querySelectorAll('.mode-pill');
+
+  function switchMode(mode) {
+    modePills.forEach(function (p) {
+      var isActive = p.getAttribute('data-mode') === mode;
+      if (isActive) {
+        p.classList.add('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
+        p.classList.remove('text-on-surface-variant');
+        p.setAttribute('aria-current', 'page');
+      } else {
+        p.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
+        p.classList.add('text-on-surface-variant');
+        p.removeAttribute('aria-current');
+      }
+    });
+
+    if (mode === 'sandbox' || mode === 'templates') {
+      viewAudit.setAttribute('hidden', '');
+      viewSandbox.removeAttribute('hidden');
+      headerFileName.textContent = 'sandbox_draft.json';
+      headerFileIcon.textContent = 'edit_note';
+    } else {
+      viewSandbox.setAttribute('hidden', '');
+      viewAudit.removeAttribute('hidden');
+      headerFileName.textContent = 'drive_snapshot.json';
+      headerFileIcon.textContent = 'description';
+    }
+  }
+
+  modePills.forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      switchMode(pill.getAttribute('data-mode'));
+    });
+  });
+
+  // Import JSON trigger
+  document.getElementById('btn-import-json').addEventListener('click', function () {
+    document.getElementById('json-upload-input').click();
+  });
+
+  // =====================================
+  // 1. MÀN HÌNH 1: PHÂN TÍCH DRIVE (AUDIT)
+  // =====================================
   var nodeData = {
     'err-caption-beevent': {
       badge: 'Lỗi cấu trúc & đặt tên',
@@ -114,21 +164,6 @@
     });
   });
 
-  // Mode switcher pills
-  var modePills = document.querySelectorAll('.mode-pill');
-  modePills.forEach(function (pill) {
-    pill.addEventListener('click', function () {
-      modePills.forEach(function (p) {
-        p.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
-        p.classList.add('text-on-surface-variant');
-        p.removeAttribute('aria-current');
-      });
-      pill.classList.add('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
-      pill.classList.remove('text-on-surface-variant');
-      pill.setAttribute('aria-current', 'page');
-    });
-  });
-
   // Preset toggles
   var toggles = document.querySelectorAll('.preset-toggle');
   toggles.forEach(function (btn) {
@@ -169,8 +204,141 @@
     feedbackEl.removeAttribute('hidden');
   });
 
-  // Import JSON trigger
-  document.getElementById('btn-import-json').addEventListener('click', function () {
-    document.getElementById('json-upload-input').click();
+  // =====================================
+  // 2. MÀN HÌNH 2: BẢNG THỬ NGHIỆM (SANDBOX)
+  // =====================================
+  var tbody = document.getElementById('sandbox-table-body');
+  var toast = document.getElementById('sandbox-toast');
+  var toastText = document.getElementById('sandbox-toast-text');
+
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toast.removeAttribute('hidden');
+  }
+
+  document.getElementById('sandbox-toast-close').addEventListener('click', function () {
+    toast.setAttribute('hidden', '');
+  });
+
+  function saveDraft() {
+    try {
+      var draftRows = [];
+      tbody.querySelectorAll('tr').forEach(function (tr) {
+        var inputs = tr.querySelectorAll('input');
+        if (inputs.length >= 2) {
+          draftRows.push({ name: inputs[0].value, note: inputs[1].value });
+        }
+      });
+      window.localStorage.setItem('folderflow_sandbox_draft', JSON.stringify(draftRows));
+    } catch (e) {
+      // Bỏ qua lỗi khi chạy trong sandbox không hỗ trợ localStorage
+    }
+  }
+
+  function createRowHtml(name, note, owner, indentLevel) {
+    var indentClass = indentLevel === 1 ? 'pl-7 border-l-2 border-outline-variant ml-2' : (indentLevel >= 2 ? 'pl-12 border-l-2 border-outline-variant ml-2' : '');
+    return '<tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">' +
+      '<td class="py-2 pl-4 pr-3">' +
+        '<div class="flex items-center gap-2 ' + indentClass + '">' +
+          '<span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>' +
+          '<span class="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>' +
+          '<span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: \'FILL\' 1;" aria-hidden="true">folder</span>' +
+          '<input type="text" value="' + name + '" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none" />' +
+        '</div>' +
+      '</td>' +
+      '<td class="py-2 px-3">' +
+        '<input type="text" value="' + note + '" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none" />' +
+      '</td>' +
+      '<td class="py-2 px-3">' +
+        '<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm" data-design-text-token="label-sm">' + owner + '</span>' +
+      '</td>' +
+      '<td class="py-2 pl-3 pr-4">' +
+        '<div class="flex items-center justify-end gap-1">' +
+          '<button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">' +
+            '<span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>' +
+          '</button>' +
+          '<button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">' +
+            '<span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>' +
+          '</button>' +
+        '</div>' +
+      '</td>' +
+    '</tr>';
+  }
+
+  tbody.addEventListener('click', function (e) {
+    var addBtn = e.target.closest('.btn-add-child');
+    var delBtn = e.target.closest('.btn-delete-row');
+    if (addBtn) {
+      var tr = addBtn.closest('tr');
+      tr.insertAdjacentHTML('afterend', createRowHtml('00_ThuMucConMoi', 'Mô tả ngắn những gì được phép lưu ở đây', 'Team', 1));
+      saveDraft();
+    } else if (delBtn) {
+      var row = delBtn.closest('tr');
+      if (tbody.querySelectorAll('tr').length > 1) {
+        row.remove();
+        saveDraft();
+      }
+    }
+  });
+
+  tbody.addEventListener('input', saveDraft);
+
+  document.getElementById('btn-add-root').addEventListener('click', function () {
+    tbody.insertAdjacentHTML('beforeend', createRowHtml('05 Thư mục mới', 'Ghi chú quy tắc đặt tên và nội dung lưu trữ', 'Admin', 0));
+    saveDraft();
+  });
+
+  // Template selector pills
+  var templates = {
+    'event-agency': [
+      ['01 Thông tin tổng quan', 'Brief khách hàng, hợp đồng, timeline tổng & bảng phân công', 'Admin', 0],
+      ['02 Các dự án đang chạy', 'Mỗi sự kiện 1 thư mục con đặt tên theo YYYY-MM_TênSựKiện', 'Leader', 0],
+      ['2026-09_Beevent', 'Kịch bản MC, danh sách khách mời & file chạy chương trình', 'Content', 1],
+      ['01_AnhChinhMau', 'Chỉ up ảnh đã chỉnh màu, không up file gốc', 'Media', 2],
+      ['03 Ấn phẩm thiết kế & In ấn', 'File PDF xuất in, backdrop, standee và bộ nhận diện sự kiện', 'Design', 0],
+      ['04 Kho lưu trữ (Archive)', 'Chuyển các dự án đã kết thúc > 30 ngày vào đây để nhẹ Drive', 'Admin', 0]
+    ],
+    'engineering': [
+      ['01 Tài liệu đặc tả (Specs)', 'PRD, sơ đồ kiến trúc hệ thống và tài liệu API', 'PM', 0],
+      ['02 Mã nguồn & Cấu hình', 'Tài liệu môi trường, env mẫu và hướng dẫn cài đặt', 'Tech Lead', 0],
+      ['03 Kiểm thử & Nghiệm thu', 'Test case, log lỗi và biên bản bàn giao sản phẩm', 'QA', 0]
+    ],
+    'youtube': [
+      ['01 Kịch bản & Nghiên cứu', 'Ý tưởng chủ đề, outline kịch bản và tài liệu tham khảo', 'Script', 0],
+      ['02 Footage & Âm thanh', 'Quay thô theo ngày YYYY-MM-DD, nhạc nền bản quyền', 'Editor', 0],
+      ['03 Thumbnail & Xuất bản', 'File PSD thumbnail, bản dựng cuối MP4 và phụ đề SRT', 'Design', 0]
+    ],
+    'blank': [
+      ['01 Thư mục gốc', 'Nhập mô tả nội dung cho thư mục này', 'Admin', 0]
+    ]
+  };
+
+  var templatePills = document.querySelectorAll('.template-pill');
+  templatePills.forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      var key = pill.getAttribute('data-template');
+      templatePills.forEach(function (p) {
+        p.setAttribute('aria-pressed', 'false');
+        p.classList.remove('bg-primary', 'text-on-primary');
+        p.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant');
+      });
+      pill.setAttribute('aria-pressed', 'true');
+      pill.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant');
+      pill.classList.add('bg-primary', 'text-on-primary');
+
+      var items = templates[key] || templates['blank'];
+      tbody.innerHTML = items.map(function (item) {
+        return createRowHtml(item[0], item[1], item[2], item[3]);
+      }).join('');
+      saveDraft();
+    });
+  });
+
+  // Export action buttons
+  document.querySelectorAll('.export-action').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var action = btn.getAttribute('data-action');
+      showToast('Đã sẵn sàng: "' + action + '" cho cấu trúc hiện tại.');
+    });
   });
 })();
