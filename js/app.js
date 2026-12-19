@@ -1703,9 +1703,226 @@ function cleanBaseName(rawName, isFolder) {
     renderBuilder();
   }
   
+// =====================================
+  // 5. V1.5.0: EXPORT & AUTO-ORGANIZE [PRE]
+  // =====================================
+  function csvCell(val) {
+    var s = String(val == null ? '' : val).replace(/"/g, '""');
+    return '"' + s + '"';
+  }
+
+  function downloadTextFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function buildAuditCsv() {
+    var res = currentAnalyzedResult;
+    if (!res || !Array.isArray(res.items)) return null;
+    var header = ['Loại', 'Cấp', 'Tên cũ', 'Tên gợi ý (V1.4)', 'Trạng thái', 'Số lỗi', 'Chi tiết lỗi', 'Dung lượng', 'Đường dẫn'];
+    var lines = [header.map(csvCell).join(',')];
+
+    res.items.forEach(function (it) {
+      var suggested = window.FolderFlowNaming
+        ? window.FolderFlowNaming.suggestName(it.name, it.type === 'folder')
+        : it.name;
+      var errText = (it.errors || []).map(function (e) {
+        return typeof e === 'string' ? e : (e.label || e.msg || e.message || e.code || '');
+      }).filter(Boolean).join(' | ');
+      var sizeStr = it.type === 'folder'
+        ? ''
+        : (window.FolderFlowAnalyzer ? window.FolderFlowAnalyzer.formatBytes1024(it.size) : String(it.size || 0));
+
+      lines.push([
+        it.type,
+        'C' + it.depth,
+        it.name,
+        suggested,
+        it.status,
+        (it.errors || []).length,
+        errText,
+        sizeStr,
+        it.path
+      ].map(csvCell).join(','));
+    });
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
+  function buildAuditMarkdown() {
+    var res = currentAnalyzedResult;
+    if (!res || !Array.isArray(res.items)) return null;
+    var issues = res.items.filter(function (it) { return (it.errors || []).length > 0; });
+    var today = new Date().toISOString().slice(0, 10);
+    var out = [
+      '# Báo cáo dọn dẹp Google Drive (' + today + ')',
+      '',
+      '- Tổng số mục: **' + res.items.length + '**',
+      '- Số mục có lỗi / cảnh báo: **' + issues.length + '**',
+      '',
+      '## Top 50 mục cần ưu tiên sửa',
+      '',
+      '| Cấp | Loại | Tên cũ | Tên gợi ý (V1.4) | Số lỗi |',
+      '| --- | --- | --- | --- | --- |'
+    ];
+
+    issues.slice(0, 50).forEach(function (it) {
+      var suggested = window.FolderFlowNaming
+        ? window.FolderFlowNaming.suggestName(it.name, it.type === 'folder')
+        : it.name;
+      out.push('| C' + it.depth + ' | ' + it.type + ' | `' + it.name.replace(/\|/g, '\\|') + '` | `' + suggested.replace(/\|/g, '\\|') + '` | ' + it.errors.length + ' |');
+    });
+    return out.join('\n');
+  }
+
+  function buildSandboxAppsScript() {
+    var rows = (typeof readSandboxRows === 'function') ? readSandboxRows() : [];
+    var cleanTree = rows.map(function (r) {
+      return {
+        name: (r.name || 'Thu muc moi').trim(),
+        level: r.level || 0
+      };
+    });
+    var jsonStr = JSON.stringify(cleanTree, null, 2);
+
+    return [
+      '/**',
+      ' * FolderFlow V1.5.0 [PRE] — Tự động tạo khung thư mục trên Google Drive',
+      ' * Cách dùng: Mở script.google.com -> Dự án mới -> Dán code -> Chạy hàm createFolderFlowStructure()',
+      ' */',
+      'const ROOT_FOLDER_NAME = "[FolderFlow] Khung thu muc moi";',
+      'const DRY_RUN = true; // Đổi thành false khi đã kiểm tra Log và muốn tạo thật trên Drive',
+      '',
+      'const STRUCTURE = ' + jsonStr + ';',
+      '',
+      'function createFolderFlowStructure() {',
+      '  let root = null;',
+      '  if (!DRY_RUN) {',
+      '    root = DriveApp.createFolder(ROOT_FOLDER_NAME);',
+      '  }',
+      '  const stack = {}; // lưu folder cha theo từng cấp level',
+      '',
+      '  STRUCTURE.forEach((item) => {',
+      '    const parent = item.level === 0 ? root : (stack[item.level - 1] || root);',
+      '    if (DRY_RUN) {',
+      '      Logger.log("[DRY_RUN] C" + (item.level + 1) + " -> " + item.name);',
+      '      return;',
+      '    }',
+      '    const created = parent.createFolder(item.name);',
+      '    stack[item.level] = created;',
+      '    Logger.log("Đã tạo: C" + (item.level + 1) + " -> " + item.name);',
+      '  });',
+      '',
+      '  Logger.log(DRY_RUN ? "Hoàn tất chạy thử (chưa tạo folder nào)." : "Hoàn tất tạo khung trên Drive: " + root.getUrl());',
+      '}'
+    ].join('\n');
+  }
+
+  function openExportModal() {
+    var existing = document.getElementById('ff-export-modal');
+    if (existing) existing.remove();
+
+    var hasAudit = !!(currentAnalyzedResult && Array.isArray(currentAnalyzedResult.items) && currentAnalyzedResult.items.length);
+    var scriptPreview = buildSandboxAppsScript();
+
+    var modal = document.createElement('div');
+    modal.id = 'ff-export-modal';
+    modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4';
+    modal.innerHTML =
+      '<div class="w-full max-w-2xl rounded-lg bg-surface-container-lowest border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88vh]">' +
+        '<div class="flex items-center justify-between px-4 py-3 border-b border-outline-variant bg-surface-container-low">' +
+          '<div>' +
+            '<h3 class="font-title text-title-sm text-on-surface">Xuất báo cáo & AutoOrganize [PRE]</h3>' +
+            '<p class="text-[11px] text-on-surface-variant">Xử lý hoàn toàn trên trình duyệt của bạn (V1.5.0).</p>' +
+          '</div>' +
+          '<button id="ff-exp-close" type="button" class="px-2 py-1 rounded border border-outline-variant text-xs hover:border-primary">Đóng</button>' +
+        '</div>' +
+        '<div class="p-4 flex flex-col gap-3 overflow-y-auto text-xs">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            '<button id="ff-btn-csv" type="button" ' + (hasAudit ? '' : 'disabled ') + 'class="px-3 py-2 rounded border border-outline-variant bg-surface-container-low hover:border-primary disabled:opacity-40 text-left">' +
+              '<div class="font-medium text-on-surface">Tải bảng CSV (.csv)</div>' +
+              '<div class="text-[11px] text-on-surface-variant">' + (hasAudit ? ('Gồm ' + currentAnalyzedResult.items.length + ' mục kèm Tên gợi ý V1.4') : 'Cần nạp file JSON ở Phân tích Drive trước') + '</div>' +
+            '</button>' +
+            '<button id="ff-btn-md" type="button" ' + (hasAudit ? '' : 'disabled ') + 'class="px-3 py-2 rounded border border-outline-variant bg-surface-container-low hover:border-primary disabled:opacity-40 text-left">' +
+              '<div class="font-medium text-on-surface">Tải báo cáo Markdown (.md)</div>' +
+              '<div class="text-[11px] text-on-surface-variant">' + (hasAudit ? 'Tóm tắt điểm & Top 50 mục cần sửa' : 'Cần nạp file JSON ở Phân tích Drive trước') + '</div>' +
+            '</button>' +
+          '</div>' +
+          '<div class="pt-2 border-t border-outline-variant flex flex-col gap-1.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span class="font-medium text-on-surface">Google Apps Script từ Bảng thử nghiệm (DRY_RUN = true)</span>' +
+              '<div class="flex items-center gap-1.5">' +
+                '<button id="ff-btn-copy-gs" type="button" class="px-2.5 py-1 rounded bg-primary text-on-primary text-[11px]">Copy Script</button>' +
+                '<button id="ff-btn-dl-gs" type="button" class="px-2.5 py-1 rounded border border-outline-variant text-[11px] hover:border-primary">Tải .gs</button>' +
+              '</div>' +
+            '</div>' +
+            '<textarea id="ff-gs-preview" readonly rows="10" class="w-full p-2.5 rounded border border-outline-variant bg-surface-container-low font-mono text-[11px] leading-relaxed">' + escapeHtml(scriptPreview) + '</textarea>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    document.getElementById('ff-exp-close').addEventListener('click', function () { modal.remove(); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+
+    var csvBtn = document.getElementById('ff-btn-csv');
+    if (csvBtn && hasAudit) {
+      csvBtn.addEventListener('click', function () {
+        var csv = buildAuditCsv();
+        if (csv) downloadTextFile('folderflow_report_' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv;charset=utf-8');
+      });
+    }
+
+    var mdBtn = document.getElementById('ff-btn-md');
+    if (mdBtn && hasAudit) {
+      mdBtn.addEventListener('click', function () {
+        var md = buildAuditMarkdown();
+        if (md) downloadTextFile('folderflow_report_' + new Date().toISOString().slice(0, 10) + '.md', md, 'text/markdown;charset=utf-8');
+      });
+    }
+
+    document.getElementById('ff-btn-copy-gs').addEventListener('click', function (e) {
+      navigator.clipboard.writeText(scriptPreview).then(function () {
+        e.target.textContent = 'Đã copy!';
+      });
+    });
+
+    document.getElementById('ff-btn-dl-gs').addEventListener('click', function () {
+      downloadTextFile('folderflow_auto_organize.gs', scriptPreview, 'text/plain;charset=utf-8');
+    });
+  }
+
+  function initExportTools() {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('button'));
+    var attached = false;
+    btns.forEach(function (b) {
+      var txt = (b.textContent || '').trim();
+      if (txt === 'Xuất báo cáo' || txt === 'Script tạo Drive') {
+        b.addEventListener('click', openExportModal);
+        attached = true;
+      }
+    });
+    if (!attached) {
+      var floatBtn = document.createElement('button');
+      floatBtn.type = 'button';
+      floatBtn.textContent = 'Xuất V1.5';
+      floatBtn.className = 'fixed bottom-4 left-4 z-40 px-3 py-1.5 rounded bg-primary text-on-primary text-xs shadow';
+      floatBtn.addEventListener('click', openExportModal);
+      document.body.appendChild(floatBtn);
+    }
+  }  
+  
 // Khởi chạy V1.1.0
   initHandbookTree();
   initFloatingChecklist();
   initSandboxViewSwitcher();
   initNamingBuilder();
+  initExportTools();
 })();
