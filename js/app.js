@@ -1547,7 +1547,7 @@ function renderAnalyzedTree(result, keepSelectedId) {
   }
 
 function cleanBaseName(rawName, isFolder) {
-    var s = String(rawName || '').normalize('NFC').trim();
+    var s = String(rawName || '').normalize('NFC').replace(/\u00A0/g, ' ').trim();
     var ext = '';
     if (!isFolder) {
       var dot = s.lastIndexOf('.');
@@ -1556,8 +1556,9 @@ function cleanBaseName(rawName, isFolder) {
         s = s.slice(0, dot);
       }
     }
+    // Bắt mọi biến thể "Bản sao của" / "Ban sao cua" / "Copy of" kể cả lặp nhiều lần
     s = s
-      .replace(/(bản sao của|copy of)\s*/gi, ' ')
+      .replace(/((bản|ban)\s+sao\s+(của|cua)|copy\s+of)\s*[-_:]?\s*/gi, ' ')
       .replace(/(_final|_chot|không có tiêu đề|chưa có tiêu đề|untitled|new folder)/gi, ' ')
       .replace(/\s*\(\d+\)\s*$/g, '')
       .replace(/_/g, ' ')
