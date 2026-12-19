@@ -1482,9 +1482,205 @@ function renderAnalyzedTree(result, keepSelectedId) {
 
     updateProgress();
   }
+// =====================================
+  // 4. V1.4.0: NAMING BUILDER (QUY TẮC ĐẶT TÊN)
+  // =====================================
+  var NAMING_STORAGE_KEY = 'folderflow_naming_rule_v1';
+  var DEFAULT_NAMING_RULE = {
+    dateFormat: 'DD MM YYYY', // 'DD MM YYYY' | 'YYYY-MM-DD'
+    separator: ' ',           // ' ' | ' - ' | '_'
+    defaultTag: 'Dự án',
+    tokens: [
+      { id: 'date', label: 'Ngày', enabled: true },
+      { id: 'tag', label: '[Tag]', enabled: true },
+      { id: 'name', label: 'Tên gốc', enabled: true },
+      { id: 'ver', label: 'v1', enabled: false }
+    ]
+  };
 
-  // Khởi chạy V1.1.0
+  function loadNamingRule() {
+    try {
+      var saved = JSON.parse(window.localStorage.getItem(NAMING_STORAGE_KEY) || 'null');
+      if (saved && Array.isArray(saved.tokens) && saved.tokens.length) return saved;
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_NAMING_RULE));
+  }
+
+  var namingRule = loadNamingRule();
+
+  function saveNamingRule() {
+    try {
+      window.localStorage.setItem(NAMING_STORAGE_KEY, JSON.stringify(namingRule));
+    } catch (e) {}
+  }
+
+  function formatTodayByRule(fmt) {
+    var d = new Date();
+    var dd = String(d.getDate()).padStart(2, '0');
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var yyyy = String(d.getFullYear());
+    return fmt === 'YYYY-MM-DD' ? (yyyy + '-' + mm + '-' + dd) : (dd + ' ' + mm + ' ' + yyyy);
+  }
+
+  function cleanBaseName(rawName, isFolder) {
+    var s = String(rawName || '').trim();
+    var ext = '';
+    if (!isFolder) {
+      var dot = s.lastIndexOf('.');
+      if (dot > 0) {
+        ext = s.slice(dot);
+        s = s.slice(0, dot);
+      }
+    }
+    s = s
+      .replace(/^(bản sao của|copy of)\s*/i, '')
+      .replace(/(_final|_chot|không có tiêu đề|chưa có tiêu đề|untitled|new folder)/gi, ' ')
+      .replace(/\s*\(\d+\)\s*$/g, '')
+      .replace(/_/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!s) s = 'Tài liệu';
+    return { base: s, ext: ext };
+  }
+
+  function buildSuggestedName(rawName, isFolder) {
+    var cleaned = cleanBaseName(rawName, isFolder);
+    var parts = [];
+    namingRule.tokens.forEach(function (tk) {
+      if (!tk.enabled) return;
+      if (tk.id === 'date') parts.push(formatTodayByRule(namingRule.dateFormat));
+      else if (tk.id === 'tag') parts.push('[' + (namingRule.defaultTag.trim() || 'Tag') + ']');
+      else if (tk.id === 'name') parts.push(cleaned.base);
+      else if (tk.id === 'ver') parts.push('v1');
+    });
+    if (!parts.length) parts.push(cleaned.base);
+    return parts.join(namingRule.separator) + cleaned.ext;
+  }
+
+  window.FolderFlowNaming = {
+    getRule: function () { return namingRule; },
+    suggestName: buildSuggestedName
+  };
+
+  function initNamingBuilder() {
+    var host =
+      document.getElementById('screen-templates') ||
+      document.querySelector('[data-screen="templates"]') ||
+      document.querySelector('main section');
+    if (!host || document.getElementById('naming-builder-card')) return;
+
+    var card = document.createElement('section');
+    card.id = 'naming-builder-card';
+    card.className = 'mb-4 p-4 rounded-lg bg-surface-container-lowest border border-outline-variant';
+
+    function renderBuilder() {
+      var preview = buildSuggestedName('Bao_cao_su_kien_final (1).pdf', false);
+      var tokensHtml = namingRule.tokens.map(function (tk, idx) {
+        var chipCls = tk.enabled
+          ? 'bg-primary text-on-primary border-primary'
+          : 'bg-surface-container-low text-on-surface-variant border-outline-variant opacity-70';
+        return '<div class="inline-flex items-center gap-1 px-2 py-1 rounded border text-xs ' + chipCls + '">' +
+          '<button type="button" data-nb-left="' + idx + '" class="px-1 hover:opacity-75 disabled:opacity-30" ' + (idx === 0 ? 'disabled' : '') + ' title="Sang trái">◀</button>' +
+          '<button type="button" data-nb-toggle="' + idx + '" class="font-mono font-medium">' + tk.label + '</button>' +
+          '<button type="button" data-nb-right="' + idx + '" class="px-1 hover:opacity-75 disabled:opacity-30" ' + (idx === namingRule.tokens.length - 1 ? 'disabled' : '') + ' title="Sang phải">▶</button>' +
+        '</div>';
+      }).join('');
+
+      card.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-outline-variant">' +
+          '<div>' +
+            '<h3 class="font-title text-title-sm text-on-surface">Quy tắc đặt tên (Naming Builder)</h3>' +
+            '<p class="text-[11px] text-on-surface-variant">Bấm vào thẻ để bật/tắt, dùng ◀ ▶ để đổi thứ tự. Áp dụng tự động sang cột phải tab Phân tích Drive.</p>' +
+          '</div>' +
+          '<button id="nb-reset-btn" type="button" class="px-2.5 py-1 rounded border border-outline-variant text-[11px] text-on-surface-variant hover:border-primary">Mặc định VN</button>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-2 mb-3">' + tokensHtml + '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3 text-xs">' +
+          '<label class="flex flex-col gap-1">' +
+            '<span class="text-on-surface-variant">Định dạng ngày</span>' +
+            '<select id="nb-date-fmt" class="px-2 py-1.5 rounded border border-outline-variant bg-surface-container-low font-mono">' +
+              '<option value="DD MM YYYY"' + (namingRule.dateFormat === 'DD MM YYYY' ? ' selected' : '') + '>DD MM YYYY (Mặc định VN)</option>' +
+              '<option value="YYYY-MM-DD"' + (namingRule.dateFormat === 'YYYY-MM-DD' ? ' selected' : '') + '>YYYY-MM-DD (Chuẩn xếp thời gian)</option>' +
+            '</select>' +
+          '</label>' +
+          '<label class="flex flex-col gap-1">' +
+            '<span class="text-on-surface-variant">Dấu ngăn cách</span>' +
+            '<select id="nb-sep" class="px-2 py-1.5 rounded border border-outline-variant bg-surface-container-low font-mono">' +
+              '<option value=" "' + (namingRule.separator === ' ' ? ' selected' : '') + '>Khoảng trắng (sạch)</option>' +
+              '<option value=" - "' + (namingRule.separator === ' - ' ? ' selected' : '') + '>Gạch ngang ( - )</option>' +
+              '<option value="_"' + (namingRule.separator === '_' ? ' selected' : '') + '>Gạch dưới (_)</option>' +
+            '</select>' +
+          '</label>' +
+          '<label class="flex flex-col gap-1">' +
+            '<span class="text-on-surface-variant">Tag mặc định</span>' +
+            '<input id="nb-tag" type="text" value="' + escapeHtml(namingRule.defaultTag) + '" class="px-2 py-1.5 rounded border border-outline-variant bg-surface-container-low font-mono" />' +
+          '</label>' +
+        '</div>' +
+        '<div class="p-2.5 rounded bg-surface-container-low border border-outline-variant flex flex-wrap items-center justify-between gap-2">' +
+          '<span class="text-[11px] text-on-surface-variant">Xem trước từ <code>Bao_cao_su_kien_final (1).pdf</code>:</span>' +
+          '<code class="font-mono text-xs text-primary font-medium break-all">' + escapeHtml(preview) + '</code>' +
+        '</div>';
+
+      card.querySelectorAll('[data-nb-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var i = Number(btn.getAttribute('data-nb-toggle'));
+          namingRule.tokens[i].enabled = !namingRule.tokens[i].enabled;
+          saveNamingRule();
+          renderBuilder();
+        });
+      });
+      card.querySelectorAll('[data-nb-left]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var i = Number(btn.getAttribute('data-nb-left'));
+          if (i <= 0) return;
+          var tmp = namingRule.tokens[i - 1];
+          namingRule.tokens[i - 1] = namingRule.tokens[i];
+          namingRule.tokens[i] = tmp;
+          saveNamingRule();
+          renderBuilder();
+        });
+      });
+      card.querySelectorAll('[data-nb-right]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var i = Number(btn.getAttribute('data-nb-right'));
+          if (i >= namingRule.tokens.length - 1) return;
+          var tmp = namingRule.tokens[i + 1];
+          namingRule.tokens[i + 1] = namingRule.tokens[i];
+          namingRule.tokens[i] = tmp;
+          saveNamingRule();
+          renderBuilder();
+        });
+      });
+
+      document.getElementById('nb-date-fmt').addEventListener('change', function (e) {
+        namingRule.dateFormat = e.target.value;
+        saveNamingRule();
+        renderBuilder();
+      });
+      document.getElementById('nb-sep').addEventListener('change', function (e) {
+        namingRule.separator = e.target.value;
+        saveNamingRule();
+        renderBuilder();
+      });
+      document.getElementById('nb-tag').addEventListener('input', function (e) {
+        namingRule.defaultTag = e.target.value;
+        saveNamingRule();
+        renderBuilder();
+      });
+      document.getElementById('nb-reset-btn').addEventListener('click', function () {
+        namingRule = JSON.parse(JSON.stringify(DEFAULT_NAMING_RULE));
+        saveNamingRule();
+        renderBuilder();
+      });
+    }
+
+    host.insertBefore(card, host.firstChild);
+    renderBuilder();
+  }
+  
+// Khởi chạy V1.1.0
   initHandbookTree();
   initFloatingChecklist();
   initSandboxViewSwitcher();
+  initNamingBuilder();
 })();
