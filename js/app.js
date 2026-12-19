@@ -99,15 +99,60 @@ function updateDashboardMetrics(m) {
     }
   }
 
-var currentAnalyzedResult = null;
+var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
+  var lastRawJson = null;
+  var currentAnalyzedResult = null;
   var currentFilter = 'all'; // 'all' | 'issues' | 'root-file' | 'naming' | 'overloaded' | 'duplicate'
+  var selectedItemId = null;
+
+  var auditPrefs = { ignoreRootCheck: false, pinnedRootPaths: {} };
+  try {
+    var savedPrefs = JSON.parse(window.localStorage.getItem(STORAGE_PREFS_KEY) || '{}');
+    if (savedPrefs && typeof savedPrefs === 'object') {
+      auditPrefs.ignoreRootCheck = !!savedPrefs.ignoreRootCheck;
+      auditPrefs.pinnedRootPaths = savedPrefs.pinnedRootPaths && typeof savedPrefs.pinnedRootPaths === 'object' ? savedPrefs.pinnedRootPaths : {};
+    }
+  } catch (e) {}
+
+  function saveAuditPrefs() {
+    try {
+      window.localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(auditPrefs));
+    } catch (e) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function rerunAnalysis(keepSelectedId) {
+    if (!lastRawJson || !window.FolderFlowAnalyzer) return;
+    var result = window.FolderFlowAnalyzer.analyze(lastRawJson, auditPrefs);
+    updateDashboardMetrics(result.metrics);
+    renderAnalyzedTree(result, keepSelectedId);
+  }
 
   function filterAnalyzedItems(items, mode) {
     if (mode === 'issues') return items.filter(function (it) { return it.errors.length > 0; });
     if (mode === 'root-file') return items.filter(function (it) { return it.type !== 'folder' && it.depth === 1; });
-    if (mode === 'naming') return items.filter(function (it) { return it.errors.some(function (e) { return e.indexOf('từ khóa') !== -1 || e.indexOf('gạch dưới') !== -1; }); });
-    if (mode === 'overloaded') return items.filter(function (it) { return it.errors.some(function (e) { return e.indexOf('quá tải') !== -1; }); });
-    if (mode === 'duplicate') return items.filter(function (it) { return it.errors.some(function (e) { return e.indexOf('trùng') !== -1; }); });
+    if (mode === 'naming') {
+      return items.filter(function (it) {
+        return it.flags ? (it.flags.badName || it.flags.format) : it.errors.some(function (e) { return e.indexOf('từ khóa') !== -1 || e.indexOf('gạch dưới') !== -1; });
+      });
+    }
+    if (mode === 'overloaded') {
+      return items.filter(function (it) {
+        return it.flags ? it.flags.overloaded : it.errors.some(function (e) { return e.indexOf('quá tải') !== -1; });
+      });
+    }
+    if (mode === 'duplicate') {
+      return items.filter(function (it) {
+        return it.flags ? it.flags.duplicate : it.errors.some(function (e) { return e.indexOf('trùng') !== -1; });
+      });
+    }
     return items;
   }
 
@@ -128,12 +173,147 @@ var currentAnalyzedResult = null;
       card.addEventListener('click', function () {
         if (!currentAnalyzedResult) return;
         currentFilter = pair[1];
-        renderAnalyzedTree(currentAnalyzedResult);
+        renderAnalyzedTree(currentAnalyzedResult, selectedItemId);
       });
     });
   }
 
-  function renderAnalyzedTree(result) {
+  function renderInspector(it) {
+    if (!inspectorEl || !it) return;
+    selectedItemId = it.id;
+
+    var flags = it.flags || {};
+    var checks = [
+      {
+        label: 'Vị trí cấp 1',
+        desc: it.pinnedRoot ? 'Đã ghim giữ ở cấp 1' : (auditPrefs.ignoreRootCheck ? 'Đang tắt kiểm tra cấp 1' : (flags.rootFile ? 'File lẻ nằm trần ở cấp 1' : 'Đạt')),
+        level: flags.rootFile ? 'error' : 'ok'
+      },
+      {
+        label: 'Tên mặc định / rác',
+        desc: flags.badName ? 'Chứa từ khóa mặc định hoặc rác ("không có tiêu đề", "_final", "(1)"...)' : 'Đạt',
+        level: flags.badName ? 'error' : 'ok'
+      },
+      {
+        label: 'Định dạng đặt tên',
+        desc: flags.format ? 'Lạm dụng dấu "_" — nên đổi sang khoảng trắng' : 'Đạt',
+        level: flags.format ? 'warn' : 'ok'
+      },
+      {
+        label: 'Trùng dung lượng',
+        desc: flags.duplicate ? ('Trùng ' + window.FolderFlowAnalyzer.formatBytes1024(it.size) + ' với ' + (it.dupMatches ? it.dupMatches.length : 1) + ' tệp khác') : 'Đạt',
+        level: flags.duplicate ? 'warn' : 'ok'
+      },
+      {
+        label: 'Thư mục quá tải',
+        desc: flags.overloaded ? (it.childCount + ' mục trực tiếp (> 400), nên chia nhỏ') : 'Đạt',
+        level: flags.overloaded ? 'warn' : 'ok'
+      }
+    ];
+
+    var lampsHtml = checks.map(function (c) {
+      var dot = c.level === 'error' ? 'bg-error-dot' : (c.level === 'warn' ? 'bg-warning-dot' : 'bg-success-dot');
+      var box = c.level === 'error'
+        ? 'bg-error-tint border-error-container text-on-error-container'
+        : (c.level === 'warn' ? 'bg-surface-container-low border-warning-dot/40 text-on-surface' : 'bg-surface-container-low border-outline-variant text-on-surface-variant');
+      return '<li class="flex items-start gap-2 p-2 rounded border ' + box + '">' +
+        '<span class="w-2.5 h-2.5 rounded-full ' + dot + ' mt-1 shrink-0"></span>' +
+        '<div class="min-w-0">' +
+          '<div class="text-xs font-medium text-on-surface">' + c.label + '</div>' +
+          '<div class="text-[11px] opacity-85 break-words">' + escapeHtml(c.desc) + '</div>' +
+        '</div>' +
+      '</li>';
+    }).join('');
+
+    // Bước tiếp theo nên làm
+    var nextSteps = [];
+    if (flags.rootFile) {
+      nextSteps.push('Di chuyển vào thư mục nhóm tương ứng, hoặc bấm <strong>Giữ ở cấp 1</strong> nếu cố tình để ngoài.');
+    }
+    if (flags.badName) {
+      nextSteps.push('Đổi tên theo chuẩn <code>DD MM YYYY [Tag] Tên</code> (sẽ tự động gợi ý ở V1.4).');
+    }
+    if (flags.format) {
+      nextSteps.push('Thay dấu gạch dưới <code>_</code> nối dài bằng khoảng trắng.');
+    }
+    if (flags.duplicate && it.dupMatches && it.dupMatches.length) {
+      var dupList = it.dupMatches.map(function (d) {
+        return '<li class="font-mono text-[11px] break-all">• ' + escapeHtml(d.path) + '</li>';
+      }).join('');
+      nextSteps.push(
+        'Kiểm tra các file trùng dung lượng bên dưới, giữ 1 bản gốc và cân nhắc xóa bản đuôi <code>(1)</code>:' +
+        '<ul class="mt-1 space-y-0.5 text-on-surface-variant">' + dupList + '</ul>'
+      );
+    }
+    if (flags.overloaded) {
+      nextSteps.push('Tách nhỏ thư mục theo năm/dự án/ngày chụp (giới hạn khuyến nghị ≤ 400 mục/thư mục).');
+    }
+
+    var nextStepHtml = nextSteps.length
+      ? '<div class="flex flex-col gap-1.5 mt-3 pt-3 border-t border-outline-variant">' +
+          '<h3 class="font-title text-title-sm text-on-surface">Bước tiếp theo nên làm</h3>' +
+          '<ul class="flex flex-col gap-1.5 text-xs text-on-surface">' +
+            nextSteps.map(function (s) { return '<li class="p-2 rounded bg-surface-container-low border border-outline-variant leading-relaxed">' + s + '</li>'; }).join('') +
+          '</ul>' +
+        '</div>'
+      : '';
+
+    var pinBtnHtml = (it.type !== 'folder' && it.depth === 1)
+      ? '<button id="btn-toggle-pin-root" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary">' +
+          '<span class="material-symbols-outlined text-[14px]">push_pin</span>' +
+          '<span>' + (it.pinnedRoot ? 'Bỏ ghim cấp 1' : 'Giữ ở cấp 1 (Bỏ qua lỗi)') + '</span>' +
+        '</button>'
+      : '';
+
+    var driveSearchUrl = 'https://drive.google.com/drive/search?q=' + encodeURIComponent(it.name);
+
+    inspectorEl.innerHTML =
+      '<div class="flex flex-col gap-2 pb-3 border-b border-outline-variant">' +
+        '<span class="font-mono text-mono-xs text-primary uppercase">' + escapeHtml(it.type) + ' · cấp ' + it.depth + '</span>' +
+        '<h2 class="font-headline text-headline-md text-on-surface break-words">' + escapeHtml(it.name) + '</h2>' +
+        '<code class="font-mono text-mono-xs bg-surface-container-low p-2 rounded border border-outline-variant break-all">' + escapeHtml(it.path) + '</code>' +
+        '<div class="flex flex-col gap-1.5 mt-1">' +
+          '<button id="btn-copy-name" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm hover:opacity-90">' +
+            '<span class="material-symbols-outlined text-[14px]">content_copy</span>' +
+            '<span>Copy tên file để tìm</span>' +
+          '</button>' +
+          '<a href="' + driveSearchUrl + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary">' +
+            '<span class="material-symbols-outlined text-[14px]">open_in_new</span>' +
+            '<span>Mở tìm trên Google Drive</span>' +
+          '</a>' +
+          pinBtnHtml +
+        '</div>' +
+      '</div>' +
+      '<div class="flex flex-col gap-2 mt-2">' +
+        '<h3 class="font-title text-title-sm text-on-surface">5 tiêu chí kiểm tra (' + it.errors.length + ' lưu ý)</h3>' +
+        '<ul class="flex flex-col gap-1.5">' + lampsHtml + '</ul>' +
+      '</div>' +
+      nextStepHtml;
+
+    var copyBtn = document.getElementById('btn-copy-name');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        navigator.clipboard.writeText(it.name).then(function () {
+          copyBtn.querySelector('span:last-child').textContent = 'Đã copy tên file!';
+        });
+      });
+    }
+
+    var pinBtn = document.getElementById('btn-toggle-pin-root');
+    if (pinBtn) {
+      pinBtn.addEventListener('click', function () {
+        if (auditPrefs.pinnedRootPaths[it.path]) {
+          delete auditPrefs.pinnedRootPaths[it.path];
+        } else {
+          auditPrefs.pinnedRootPaths[it.path] = true;
+        }
+        saveAuditPrefs();
+        rerunAnalysis(it.id);
+      });
+    }
+  }
+
+  function renderAnalyzedTree(result, keepSelectedId) {
     if (!auditTreeEl || !inspectorEl) return;
     currentAnalyzedResult = result;
     bindMetricCardFilters();
@@ -145,7 +325,7 @@ var currentAnalyzedResult = null;
 
     auditTreeEl.innerHTML = '';
 
-    // Thanh tiêu đề + 3 nút lọc nhanh
+    // Thanh tiêu đề + 3 nút lọc nhanh + công tắc bỏ qua cấp 1
     var header = document.createElement('div');
     header.className = 'flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 mb-2 rounded bg-surface-container-low border border-outline-variant text-xs';
 
@@ -153,6 +333,25 @@ var currentAnalyzedResult = null;
     info.className = 'font-medium text-on-surface';
     info.textContent = 'Đang xem: ' + filtered.length + ' / ' + allItems.length + ' mục (cấp 0–10)';
     header.appendChild(info);
+
+    var controls = document.createElement('div');
+    controls.className = 'flex flex-wrap items-center gap-2';
+
+    var toggleLabel = document.createElement('label');
+    toggleLabel.className = 'inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-on-surface-variant select-none';
+    var toggleCb = document.createElement('input');
+    toggleCb.type = 'checkbox';
+    toggleCb.checked = !!auditPrefs.ignoreRootCheck;
+    toggleCb.addEventListener('change', function () {
+      auditPrefs.ignoreRootCheck = toggleCb.checked;
+      saveAuditPrefs();
+      rerunAnalysis(selectedItemId);
+    });
+    toggleLabel.appendChild(toggleCb);
+    var toggleText = document.createElement('span');
+    toggleText.textContent = 'Bỏ qua lỗi cấp 1';
+    toggleLabel.appendChild(toggleText);
+    controls.appendChild(toggleLabel);
 
     var filterGroup = document.createElement('div');
     filterGroup.className = 'flex flex-wrap items-center gap-1';
@@ -171,12 +370,13 @@ var currentAnalyzedResult = null;
       b.textContent = opt[1];
       b.addEventListener('click', function () {
         currentFilter = opt[0];
-        renderAnalyzedTree(result);
+        renderAnalyzedTree(result, selectedItemId);
       });
       filterGroup.appendChild(b);
     });
 
-    header.appendChild(filterGroup);
+    controls.appendChild(filterGroup);
+    header.appendChild(controls);
     auditTreeEl.appendChild(header);
 
     var list = document.createElement('div');
@@ -192,58 +392,40 @@ var currentAnalyzedResult = null;
       var pad = currentFilter === 'all' ? it.depth * 14 : 0;
       var dotClass = it.status === 'ok' ? 'bg-success-dot' : (it.status === 'warn' ? 'bg-warning-dot' : 'bg-error-dot');
       var icon = it.type === 'folder' ? 'folder' : 'description';
+      var errBadge = it.errors.length > 1
+        ? '<span class="px-1.5 py-0.5 rounded bg-error-tint text-on-error-container font-mono text-[10px] shrink-0">' + it.errors.length + ' lỗi</span>'
+        : '';
 
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.style.paddingLeft = (10 + pad) + 'px';
-      btn.className = 'w-full text-left flex items-center justify-between gap-2 pr-2.5 py-1.5 rounded hover:bg-surface-container-low text-sm';
+      btn.className = 'w-full text-left flex items-center justify-between gap-2 pr-2.5 py-1.5 rounded hover:bg-surface-container-low text-sm' +
+        (keepSelectedId && it.id === keepSelectedId ? ' bg-surface-container-low border border-outline-variant' : '');
       btn.innerHTML =
         '<div class="flex items-center gap-2 min-w-0">' +
           '<span class="material-symbols-outlined text-[16px] text-primary shrink-0">' + icon + '</span>' +
-          '<span class="font-mono text-mono-xs text-on-surface truncate">' + it.name + '</span>' +
+          '<span class="font-mono text-mono-xs text-on-surface truncate">' + escapeHtml(it.name) + '</span>' +
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0">' +
+          errBadge +
           '<span class="font-mono text-[10px] text-on-surface-variant">C' + it.depth + '</span>' +
           (it.type !== 'folder' ? '<span class="font-mono text-[10px] text-on-surface-variant">' + window.FolderFlowAnalyzer.formatBytes1024(it.size) + '</span>' : '') +
           '<span class="w-2 h-2 rounded-full ' + dotClass + '"></span>' +
         '</div>';
 
       btn.addEventListener('click', function () {
-        var errHtml = it.errors.length
-          ? it.errors.map(function (e) {
-              return '<li class="p-2 rounded bg-error-tint border border-error-container text-xs text-on-error-container">' + e + '</li>';
-            }).join('')
-          : '<li class="p-2 rounded bg-success-container text-xs text-on-success-container">Không phát hiện lỗi đặt tên hoặc cấu trúc.</li>';
-
-        inspectorEl.innerHTML =
-          '<div class="flex flex-col gap-2 pb-3 border-b border-outline-variant">' +
-            '<span class="font-mono text-mono-xs text-primary uppercase">' + it.type + ' · cấp ' + it.depth + '</span>' +
-            '<h2 class="font-headline text-headline-md text-on-surface break-words">' + it.name + '</h2>' +
-            '<code class="font-mono text-mono-xs bg-surface-container-low p-2 rounded border border-outline-variant break-all">' + it.path + '</code>' +
-            '<button id="btn-copy-path" type="button" class="mt-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm hover:opacity-90">' +
-              '<span class="material-symbols-outlined text-[14px]">content_copy</span>' +
-              '<span>Copy đường dẫn để tìm trên Drive</span>' +
-            '</button>' +
-          '</div>' +
-          '<div class="flex flex-col gap-2 mt-2">' +
-            '<h3 class="font-title text-title-sm text-on-surface">Kiểm tra (' + it.errors.length + ' lưu ý)</h3>' +
-            '<ul class="flex flex-col gap-1.5">' + errHtml + '</ul>' +
-          '</div>';
-
-        var copyBtn = document.getElementById('btn-copy-path');
-        if (copyBtn) {
-          copyBtn.addEventListener('click', function () {
-            navigator.clipboard.writeText(it.path).then(function () {
-              copyBtn.querySelector('span:last-child').textContent = 'Đã copy đường dẫn!';
-            });
-          });
-        }
+        renderInspector(it);
       });
 
       list.appendChild(btn);
     });
 
     auditTreeEl.appendChild(list);
+
+    if (keepSelectedId) {
+      var found = allItems.find(function (x) { return x.id === keepSelectedId; });
+      if (found) renderInspector(found);
+    }
   }
 
   function handleJsonFiles(fileList) {
@@ -259,9 +441,9 @@ var currentAnalyzedResult = null;
     reader.onload = function (ev) {
       setTimeout(function () {
         try {
-          var parsed = JSON.parse(ev.target.result);
+          lastRawJson = JSON.parse(ev.target.result);
           if (window.FolderFlowAnalyzer) {
-            var result = window.FolderFlowAnalyzer.analyze(parsed);
+            var result = window.FolderFlowAnalyzer.analyze(lastRawJson, auditPrefs);
             updateDashboardMetrics(result.metrics);
             renderAnalyzedTree(result);
           }
