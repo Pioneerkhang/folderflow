@@ -15,9 +15,9 @@
 <body class="bg-surface text-on-surface font-body antialiased">
   <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
-    <!-- Top Header Bar -->
+    <!-- Top Header Bar (Dùng chung cho cả 2 màn hình) -->
     <header class="bg-surface-container-lowest border-b border-outline-variant px-page-margin h-14 flex items-center justify-between gap-4 shrink-0">
-      <!-- Brand & Snapshot Context -->
+      <!-- Brand & Context -->
       <div class="flex items-center gap-3 min-w-0">
         <div class="flex items-center gap-2">
           <div class="w-7 h-7 rounded bg-primary text-on-primary flex items-center justify-center shrink-0" aria-hidden="true">
@@ -27,8 +27,8 @@
         </div>
         <span class="h-4 w-px bg-outline-variant" aria-hidden="true"></span>
         <div class="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant">
-          <span class="material-symbols-outlined text-[14px] text-on-surface-variant" aria-hidden="true">description</span>
-          <span class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">drive_snapshot.json</span>
+          <span id="header-file-icon" class="material-symbols-outlined text-[14px] text-on-surface-variant" aria-hidden="true">description</span>
+          <span id="header-file-name" class="font-mono text-mono-xs text-on-surface-variant" data-design-text-token="mono-xs">drive_snapshot.json</span>
         </div>
       </div>
 
@@ -59,8 +59,10 @@
       </div>
     </header>
 
-    <!-- 3-Column Workspace -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-[256px_minmax(0,1fr)_340px] gap-gutter-lg p-page-margin items-start">
+    <!-- ===================================== -->
+    <!-- MÀN HÌNH 1: PHÂN TÍCH DRIVE (AUDIT)   -->
+    <!-- ===================================== -->
+    <main id="view-audit" class="flex-1 grid grid-cols-1 lg:grid-cols-[256px_minmax(0,1fr)_340px] gap-gutter-lg p-page-margin items-start">
 
       <!-- Left Sidebar: Compact Drive Health Summary -->
       <aside class="flex flex-col gap-gutter-md">
@@ -416,6 +418,300 @@
       </aside>
 
     </main>
+
+    <!-- ======================================= -->
+    <!-- MÀN HÌNH 2: BẢNG THỬ NGHIỆM (SANDBOX)   -->
+    <!-- ======================================= -->
+    <main id="view-sandbox" hidden class="flex-1 flex flex-col gap-gutter-lg p-page-margin max-w-[1360px] w-full mx-auto">
+
+      <!-- 1. Sub-toolbar: Template Selector Pills + Export Actions -->
+      <section aria-label="Thanh công cụ mẫu và xuất bản" class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Template Selector Pills -->
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn bộ mẫu khởi đầu">
+          <button type="button" data-template="event-agency" aria-pressed="true" class="template-pill px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+            Sự kiện / Agency nhỏ
+          </button>
+          <button type="button" data-template="engineering" aria-pressed="false" class="template-pill px-3 py-1.5 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+            Đồ án kỹ thuật
+          </button>
+          <button type="button" data-template="youtube" aria-pressed="false" class="template-pill px-3 py-1.5 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+            Kênh YouTube
+          </button>
+          <button type="button" data-template="blank" aria-pressed="false" class="template-pill px-3 py-1.5 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change" data-design-text-token="label-md">
+            Tạo trống
+          </button>
+        </div>
+
+        <!-- Export Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-action="Copy SOP" class="export-action inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[15px] text-on-surface-variant" aria-hidden="true">content_copy</span>
+            <span data-design-text-token="label-md">Copy SOP</span>
+          </button>
+          <button type="button" data-action="Chụp ảnh PNG" class="export-action inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[15px] text-on-surface-variant" aria-hidden="true">photo_camera</span>
+            <span data-design-text-token="label-md">Chụp ảnh PNG</span>
+          </button>
+          <button type="button" data-action="Xuất Link xem thử" class="export-action inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[15px] text-on-surface-variant" aria-hidden="true">link</span>
+            <span data-design-text-token="label-md">Xuất Link xem thử</span>
+          </button>
+          <button type="button" data-action="Script tạo Drive" class="export-action inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary-container text-on-primary-container border border-outline-variant font-label text-label-md hover:bg-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">terminal</span>
+            <span data-design-text-token="label-md">Script tạo Drive</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Action Toast Banner (Hidden until triggered) -->
+      <div id="sandbox-toast" hidden class="px-3.5 py-2 rounded-md bg-success-container border border-success text-on-success-container flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+          <span id="sandbox-toast-text" class="font-body text-body-sm" data-design-text-token="body-sm">Đã sao chép quy chuẩn SOP vào bộ nhớ tạm.</span>
+        </div>
+        <button id="sandbox-toast-close" type="button" aria-label="Đóng thông báo" class="text-on-success-container hover:opacity-75">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- 2. Main Editable Sandbox Table -->
+      <section class="bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden flex flex-col">
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr class="bg-surface-container-low border-b border-outline-variant">
+                <th scope="col" class="py-2.5 pl-4 pr-3 w-[34%] font-label text-label-sm text-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">
+                  Tên thư mục / File mẫu
+                </th>
+                <th scope="col" class="py-2.5 px-3 w-[42%] font-label text-label-sm text-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">
+                  Bỏ gì vào đây?
+                </th>
+                <th scope="col" class="py-2.5 px-3 w-[14%] font-label text-label-sm text-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">
+                  Phụ trách
+                </th>
+                <th scope="col" class="py-2.5 pl-3 pr-4 w-[10%] text-right font-label text-label-sm text-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">
+                  Thao tác
+                </th>
+              </tr>
+            </thead>
+            <tbody id="sandbox-table-body" class="divide-y divide-outline-variant">
+
+              <!-- Row 1: Root 01 -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <input type="text" value="01 Thông tin tổng quan" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="Brief khách hàng, hợp đồng, timeline tổng &amp; bảng phân công" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 2: Root 02 -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-success-dot shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <input type="text" value="02 Các dự án đang chạy" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="Mỗi sự kiện 1 thư mục con đặt tên theo YYYY-MM_TênSựKiện" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Leader</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 3: Child 2026-09_Beevent -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2 pl-7 border-l-2 border-outline-variant ml-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-success-dot shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[17px] text-on-surface-variant shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <input type="text" value="2026-09_Beevent" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="Kịch bản MC, danh sách khách mời &amp; file chạy chương trình" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Content</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 4: Child 01_AnhChinhMau -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2 pl-12 border-l-2 border-outline-variant ml-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-warning-dot shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[17px] text-on-surface-variant shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <input type="text" value="01_AnhChinhMau" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="Chỉ up ảnh đã chỉnh màu, không up file gốc" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Media</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 5: Root 03 -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-success-dot shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <input type="text" value="03 Ấn phẩm thiết kế &amp; In ấn" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="File PDF xuất in, backdrop, standee và bộ nhận diện sự kiện" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Design</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 6: Root 04 -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-warning-dot shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+                    <input type="text" value="04 Kho lưu trữ (Archive)" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="Chuyển các dự án đã kết thúc &gt; 30 ngày vào đây để nhẹ Drive" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-primary-container text-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 7: Sample File -->
+              <tr class="group hover:bg-surface-container-low/60 transition-colors duration-state-change ease-state-change">
+                <td class="py-2 pl-4 pr-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>
+                    <span class="w-2 h-2 rounded-full bg-error-dot shrink-0" aria-hidden="true"></span>
+                    <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">description</span>
+                    <input type="text" value="README_QuyTacDatTen.md" aria-label="Tên tệp mẫu" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  </div>
+                </td>
+                <td class="py-2 px-3">
+                  <input type="text" value="Hướng dẫn nhanh cho thành viên mới, không lưu file làm việc ở cấp 1" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </td>
+                <td class="py-2 px-3">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Tất cả</span>
+                </td>
+                <td class="py-2 pl-3 pr-4">
+                  <div class="flex items-center justify-end gap-1">
+                    <button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>
+                    </button>
+                    <button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">
+                      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3. Bottom Compact Bar -->
+        <footer class="bg-surface-container-low border-t border-outline-variant px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <button id="btn-add-root" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">create_new_folder</span>
+            <span data-design-text-token="label-md">+ Thêm thư mục gốc</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-success-dot" aria-hidden="true"></span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Tự động lưu nháp trên trình duyệt (localStorage)</span>
+          </div>
+        </footer>
+      </section>
+
+    </main>
+
   </div>
 
   <script src="js/app.js"></script>
