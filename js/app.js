@@ -104,6 +104,43 @@ var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
   var currentAnalyzedResult = null;
   var currentFilter = 'all'; // 'all' | 'issues' | 'root-file' | 'naming' | 'overloaded' | 'duplicate'
   var selectedItemId = null;
+  var currentViewMode = 'list'; // 'list' | 'tree'
+  var searchQuery = '';
+  var selectedDepthFilter = null; // null hoặc số 0..10
+  var treeSelectedPath = []; // mảng đường dẫn folder đang mở theo từng cột [C1, C2, ...]
+  var treeColOffsets = {}; // lưu vị trí cuộn 5 mục cho từng cột
+  var treeShowAllInCol = {}; // lưu trạng thái "Hiện tất cả" cho từng cột
+
+  function normalizeVN(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .trim();
+  }
+
+  function sendFoldersToSandbox(allItems) {
+    if (!tbody) return;
+    var folders = (allItems || []).filter(function (it) {
+      return it.type === 'folder' && it.depth >= 1 && it.depth <= 3;
+    });
+    if (!folders.length) {
+      alert('Không tìm thấy thư mục nào để chuyển sang Bảng thử nghiệm.');
+      return;
+    }
+    var limited = folders.slice(0, 60); // giữ gọn 60 folder đầu cấp 1–3 để Sandbox mượt
+    tbody.innerHTML = limited.map(function (f) {
+      var indent = Math.max(0, Math.min(2, f.depth - 1));
+      var note = f.childCount ? ('Chứa ' + f.childCount + ' mục trực tiếp (C' + f.depth + ')') : ('Cấp ' + f.depth);
+      return createRowHtml(escapeHtml(f.name), escapeHtml(note), 'Team', indent);
+    }).join('');
+    saveDraft();
+    switchMode('sandbox');
+    if (typeof showToast === 'function') {
+      showToast('Đã chép ' + limited.length + ' thư mục (cấp 1–3) từ Phân tích Drive sang Bảng thử nghiệm.');
+    }
+  }
 
   var auditPrefs = { ignoreRootCheck: false, pinnedRootPaths: {} };
   try {
@@ -313,19 +350,288 @@ var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
     }
   }
 
-  function renderAnalyzedTree(result, keepSelectedId) {
+function renderAnalyzedTree(result, keepSelectedId) {
     if (!auditTreeEl || !inspectorEl) return;
     currentAnalyzedResult = result;
     bindMetricCardFilters();
 
     var allItems = (result.items || []).filter(function (it) { return it.depth <= 10; });
-    var filtered = filterAnalyzedItems(allItems, currentFilter);
     var issueCount = allItems.filter(function (it) { return it.errors.length > 0; }).length;
     var rootFileCount = allItems.filter(function (it) { return it.type !== 'folder' && it.depth === 1; }).length;
 
+    // Thống kê số mục theo cấp C0..C10
+    var depthCounts = {};
+    allItems.forEach(function (it) {
+      if (currentViewMode === 'tree' && it.type !== 'folder') return;
+      depthCounts[it.depth] = (depthCounts[it.depth] || 0) + 1;
+    });
+
+    // Lọc theo bộ lọc + cấp độ + từ khóa không dấu
+    var normQ = normalizeVN(searchQuery);
+    var filtered = filterAnalyzedItems(allItems, currentFilter).filter(function (it) {
+      if (selectedDepthFilter !== null && it.depth !== selectedDepthFilter) return false;
+      if (normQ) {
+        return normalizeVN(it.name).indexOf(normQ) !== -1 || normalizeVN(it.path).indexOf(normQ) !== -1;
+      }
+      return true;
+    });
+
     auditTreeEl.innerHTML = '';
 
-    // Thanh tiêu đề + 3 nút lọc nhanh + công tắc bỏ qua cấp 1
+    // 1. Thanh công cụ trên cùng: Chuyển chế độ + Tìm kiếm + Chép sang Sandbox
+    var topBar = document.createElement('div');
+    topBar.className = 'flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 mb-2 rounded bg-surface-container-low border border-outline-variant text-xs';
+
+    var viewSwitch = document.createElement('div');
+    viewSwitch.className = 'inline-flex items-center rounded border border-outline-variant overflow-hidden bg-surface-container-lowest';
+    [
+      ['list', 'Danh sách'],
+      ['tree', 'Sơ đồ nhánh']
+    ].forEach(function (v) {
+      var vb = document.createElement('button');
+      vb.type = 'button';
+      var isAct = currentViewMode === v[0];
+      vb.className = isAct
+        ? 'px-2.5 py-1 bg-primary text-on-primary font-label text-[11px]'
+        : 'px-2.5 py-1 text-on-surface-variant hover:text-on-surface font-label text-[11px]';
+      vb.textContent = v[1];
+      vb.addEventListener('click', function () {
+        currentViewMode = v[0];
+        renderAnalyzedTree(result, selectedItemId);
+      });
+      viewSwitch.appendChild(vb);
+    });
+    topBar.appendChild(viewSwitch);
+
+    var searchWrap = document.createElement('div');
+    searchWrap.className = 'flex items-center gap-1.5 flex-1 min-w-[180px]';
+    var searchInput = document.createElement('input');
+    searchInput.type = 'search';
+    searchInput.value = searchQuery;
+    searchInput.placeholder = 'Tìm folder hoặc file (không dấu)...';
+    searchInput.className = 'w-full px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-xs text-on-surface focus:outline-none focus:border-primary';
+    searchInput.addEventListener('input', function () {
+      searchQuery = searchInput.value;
+      var caretPos = searchInput.selectionStart;
+      renderAnalyzedTree(result, selectedItemId);
+      var newInput = auditTreeEl.querySelector('input[type="search"]');
+      if (newInput) {
+        newInput.focus();
+        try { newInput.setSelectionRange(caretPos, caretPos); } catch (e) {}
+      }
+    });
+    searchWrap.appendChild(searchInput);
+    topBar.appendChild(searchWrap);
+
+    var sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary font-label text-[11px] shrink-0';
+    sendBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]">schema</span><span>Đưa khung sang Sandbox</span>';
+    sendBtn.addEventListener('click', function () {
+      sendFoldersToSandbox(allItems);
+    });
+    topBar.appendChild(sendBtn);
+
+    auditTreeEl.appendChild(topBar);
+
+    // 2. Thanh ngang thống kê theo cấp C0..C10
+    var depthBar = document.createElement('div');
+    depthBar.className = 'flex flex-wrap items-center gap-1 px-2.5 py-1.5 mb-2 rounded bg-surface-container-lowest border border-outline-variant text-[11px]';
+
+    var allDepthBtn = document.createElement('button');
+    allDepthBtn.type = 'button';
+    allDepthBtn.className = selectedDepthFilter === null
+      ? 'px-2 py-0.5 rounded bg-primary text-on-primary font-mono'
+      : 'px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant hover:border-primary font-mono';
+    allDepthBtn.textContent = 'Mọi cấp';
+    allDepthBtn.addEventListener('click', function () {
+      selectedDepthFilter = null;
+      renderAnalyzedTree(result, selectedItemId);
+    });
+    depthBar.appendChild(allDepthBtn);
+
+    Object.keys(depthCounts).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (d) {
+      var dn = Number(d);
+      var db = document.createElement('button');
+      db.type = 'button';
+      var isSel = selectedDepthFilter === dn;
+      var warnClass = dn >= 4 ? ' text-error-dot' : '';
+      db.className = isSel
+        ? 'px-2 py-0.5 rounded bg-primary text-on-primary font-mono'
+        : 'px-2 py-0.5 rounded bg-surface-container-low text-on-surface hover:bg-surface-container font-mono' + warnClass;
+      db.textContent = 'C' + d + ': ' + depthCounts[d];
+      db.title = dn >= 4 ? 'Cấp sâu (khuyến nghị làm phẳng bớt)' : 'Lọc các mục ở cấp ' + d;
+      db.addEventListener('click', function () {
+        selectedDepthFilter = isSel ? null : dn;
+        renderAnalyzedTree(result, selectedItemId);
+      });
+      depthBar.appendChild(db);
+    });
+    auditTreeEl.appendChild(depthBar);
+
+    // 3. Nếu đang ở chế độ SƠ ĐỒ NHÁNH (Visual Tree dạng cột)
+    if (currentViewMode === 'tree') {
+      var allFolders = allItems.filter(function (it) {
+        if (it.type !== 'folder') return false;
+        if (normQ) {
+          return normalizeVN(it.name).indexOf(normQ) !== -1 || normalizeVN(it.path).indexOf(normQ) !== -1;
+        }
+        return true;
+      });
+
+      var columnsWrap = document.createElement('div');
+      columnsWrap.className = 'flex gap-2 overflow-x-auto pb-2 min-h-[340px] max-h-[64vh]';
+
+      // Xác định danh sách cột cần hiển thị: Cột 0 (depth 1) + các cột con của nhánh đã Click
+      var colConfigs = [{ colIdx: 0, label: 'Cấp 1 (Gốc)', parentPath: null, items: allFolders.filter(function (f) { return f.depth === 1; }) }];
+
+      // Nếu đang gõ tìm kiếm hoặc lọc theo 1 cấp cụ thể -> hiện gọn 1 cột kết quả
+      if (normQ || selectedDepthFilter !== null) {
+        colConfigs = [{
+          colIdx: 0,
+          label: selectedDepthFilter !== null ? ('Thư mục cấp ' + selectedDepthFilter) : 'Kết quả tìm folder',
+          parentPath: null,
+          items: allFolders.filter(function (f) {
+            return selectedDepthFilter === null ? true : f.depth === selectedDepthFilter;
+          })
+        }];
+      } else {
+        for (var i = 0; i < treeSelectedPath.length; i++) {
+          var pPath = treeSelectedPath[i];
+          var children = allFolders.filter(function (f) { return f.parent === pPath; });
+          if (children.length > 0) {
+            colConfigs.push({
+              colIdx: i + 1,
+              label: 'Cấp ' + (i + 2),
+              parentPath: pPath,
+              items: children
+            });
+          } else {
+            break;
+          }
+        }
+      }
+
+      colConfigs.forEach(function (cfg) {
+        var col = document.createElement('div');
+        col.className = 'w-[220px] shrink-0 flex flex-col gap-1.5 p-2 rounded bg-surface-container-low border border-outline-variant';
+
+        var colHead = document.createElement('div');
+        colHead.className = 'flex items-center justify-between text-[11px] font-mono text-on-surface-variant pb-1 border-b border-outline-variant';
+        colHead.innerHTML = '<span>' + cfg.label + '</span><span>' + cfg.items.length + ' folder</span>';
+        col.appendChild(colHead);
+
+        var showAll = !!treeShowAllInCol[cfg.colIdx];
+        var limit = showAll ? cfg.items.length : 5;
+        var offset = showAll ? 0 : (treeColOffsets[cfg.colIdx] || 0);
+        if (offset >= cfg.items.length) offset = 0;
+        var sliceItems = cfg.items.slice(offset, offset + limit);
+
+        if (!sliceItems.length) {
+          col.innerHTML += '<p class="text-[11px] text-on-surface-variant py-4 text-center">Không có thư mục con.</p>';
+        } else {
+          var bodyCol = document.createElement('div');
+          bodyCol.className = 'flex flex-col gap-1 overflow-y-auto';
+
+          sliceItems.forEach(function (f) {
+            var isPicked = treeSelectedPath[cfg.colIdx] === f.path;
+            var hasSub = allFolders.some(function (x) { return x.parent === f.path; });
+            var dotColor = f.status === 'error' ? 'bg-error-dot' : (f.status === 'warn' ? 'bg-warning-dot' : 'bg-success-dot');
+            var card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'w-full text-left flex flex-col gap-1 px-2 py-2 rounded border transition-colors ' +
+              (isPicked
+                ? 'bg-primary text-on-primary border-primary'
+                : 'bg-surface-container-lowest text-on-surface border-outline-variant hover:border-primary');
+            card.innerHTML =
+              '<div class="flex items-center justify-between gap-1.5">' +
+                '<span class="flex items-center gap-1 min-w-0">' +
+                  '<span class="material-symbols-outlined text-[15px] shrink-0">folder</span>' +
+                  '<span class="font-mono text-[11px] truncate">' + escapeHtml(f.name) + '</span>' +
+                '</span>' +
+                (hasSub ? '<span class="material-symbols-outlined text-[14px] shrink-0">chevron_right</span>' : '') +
+              '</div>' +
+              '<div class="flex items-center justify-between text-[10px] opacity-80 font-mono">' +
+                '<span>C' + f.depth + ' · ' + (f.childCount || 0) + ' mục</span>' +
+                '<span class="w-2 h-2 rounded-full ' + dotColor + '"></span>' +
+              '</div>';
+
+            card.addEventListener('click', function () {
+              if (!normQ && selectedDepthFilter === null) {
+                treeSelectedPath = treeSelectedPath.slice(0, cfg.colIdx);
+                treeSelectedPath[cfg.colIdx] = f.path;
+                treeColOffsets[cfg.colIdx + 1] = 0;
+              }
+              renderInspector(f);
+              renderAnalyzedTree(result, f.id);
+            });
+            bodyCol.appendChild(card);
+          });
+          col.appendChild(bodyCol);
+        }
+
+        // Thanh điều hướng ▲ 1–5 / N ▼ + Hiện tất cả
+        if (cfg.items.length > 5) {
+          var pager = document.createElement('div');
+          pager.className = 'mt-auto pt-1.5 border-t border-outline-variant flex items-center justify-between gap-1 text-[10px] font-mono';
+
+          var navBtns = document.createElement('div');
+          navBtns.className = 'flex items-center gap-1';
+
+          var prevB = document.createElement('button');
+          prevB.type = 'button';
+          prevB.textContent = '▲';
+          prevB.disabled = showAll || offset === 0;
+          prevB.className = 'px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest disabled:opacity-40';
+          prevB.addEventListener('click', function () {
+            treeColOffsets[cfg.colIdx] = Math.max(0, offset - 5);
+            renderAnalyzedTree(result, selectedItemId);
+          });
+
+          var rangeTxt = document.createElement('span');
+          rangeTxt.textContent = showAll ? ('All ' + cfg.items.length) : ((offset + 1) + '–' + Math.min(offset + 5, cfg.items.length) + '/' + cfg.items.length);
+
+          var nextB = document.createElement('button');
+          nextB.type = 'button';
+          nextB.textContent = '▼';
+          nextB.disabled = showAll || (offset + 5 >= cfg.items.length);
+          nextB.className = 'px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest disabled:opacity-40';
+          nextB.addEventListener('click', function () {
+            treeColOffsets[cfg.colIdx] = offset + 5;
+            renderAnalyzedTree(result, selectedItemId);
+          });
+
+          navBtns.appendChild(prevB);
+          navBtns.appendChild(rangeTxt);
+          navBtns.appendChild(nextB);
+
+          var toggleAllB = document.createElement('button');
+          toggleAllB.type = 'button';
+          toggleAllB.textContent = showAll ? 'Thu 5' : 'All';
+          toggleAllB.className = 'px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest hover:border-primary';
+          toggleAllB.addEventListener('click', function () {
+            treeShowAllInCol[cfg.colIdx] = !showAll;
+            renderAnalyzedTree(result, selectedItemId);
+          });
+
+          pager.appendChild(navBtns);
+          pager.appendChild(toggleAllB);
+          col.appendChild(pager);
+        }
+
+        columnsWrap.appendChild(col);
+      });
+
+      auditTreeEl.appendChild(columnsWrap);
+
+      if (keepSelectedId) {
+        var foundT = allItems.find(function (x) { return x.id === keepSelectedId; });
+        if (foundT) renderInspector(foundT);
+      }
+      return;
+    }
+
+    // 4. Chế độ DANH SÁCH PHẲNG (giữ nguyên bộ lọc + công tắc bỏ qua cấp 1)
     var header = document.createElement('div');
     header.className = 'flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 mb-2 rounded bg-surface-container-low border border-outline-variant text-xs';
 
@@ -380,16 +686,16 @@ var STORAGE_PREFS_KEY = 'folderflow_audit_prefs_v1';
     auditTreeEl.appendChild(header);
 
     var list = document.createElement('div');
-    list.className = 'flex flex-col gap-0.5 max-h-[68vh] overflow-y-auto pr-1';
+    list.className = 'flex flex-col gap-0.5 max-h-[64vh] overflow-y-auto pr-1';
 
     if (!filtered.length) {
-      list.innerHTML = '<p class="p-4 text-sm text-on-surface-variant text-center">Không có mục nào thuộc bộ lọc này.</p>';
+      list.innerHTML = '<p class="p-4 text-sm text-on-surface-variant text-center">Không có mục nào khớp bộ lọc / từ khóa.</p>';
       auditTreeEl.appendChild(list);
       return;
     }
 
     filtered.forEach(function (it) {
-      var pad = currentFilter === 'all' ? it.depth * 14 : 0;
+      var pad = (currentFilter === 'all' && !normQ && selectedDepthFilter === null) ? it.depth * 14 : 0;
       var dotClass = it.status === 'ok' ? 'bg-success-dot' : (it.status === 'warn' ? 'bg-warning-dot' : 'bg-error-dot');
       var icon = it.type === 'folder' ? 'folder' : 'description';
       var errBadge = it.errors.length > 1
