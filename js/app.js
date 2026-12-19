@@ -75,19 +75,125 @@
     }).join('');
   }
 
+function updateDashboardMetrics(m) {
+    var totalEl = document.getElementById('metric-total-items');
+    var splitEl = document.getElementById('metric-items-split');
+    var sizeEl = document.getElementById('metric-total-size');
+    var statusEl = document.getElementById('health-status-label');
+
+    if (totalEl) totalEl.textContent = String(m.totalItems);
+    if (splitEl) splitEl.textContent = m.totalFolders + ' folder · ' + m.totalFiles + ' file';
+    if (sizeEl) sizeEl.textContent = m.totalSizeText;
+    if (rootMetricEl) rootMetricEl.textContent = String(m.rootFiles);
+    if (namingMetricEl) namingMetricEl.textContent = String(m.namingErrors);
+
+    var overEl = document.getElementById('metric-overloaded');
+    var dupEl = document.getElementById('metric-duplicates');
+    if (overEl) overEl.textContent = String(m.overloaded);
+    if (dupEl) dupEl.textContent = String(m.duplicates);
+
+    if (scoreValEl) scoreValEl.textContent = String(m.score);
+    if (scoreBarEl) scoreBarEl.style.width = m.score + '%';
+    if (statusEl) {
+      statusEl.textContent = m.score >= 80 ? 'Tốt' : (m.score >= 55 ? 'Cần dọn dẹp' : 'Nghiêm trọng');
+    }
+  }
+
+  function renderAnalyzedTree(result) {
+    if (!auditTreeEl || !inspectorEl) return;
+    var items = result.items || [];
+    // Chỉ hiển thị mặc định cấp 0-2 cho thoáng mắt, có nút "Hiện thêm" nếu quá nhiều
+    var visible = items.filter(function (it) { return it.depth <= 2; });
+    var shownLimit = 200;
+    var slice = visible.slice(0, shownLimit);
+
+    auditTreeEl.innerHTML = '';
+
+    var header = document.createElement('div');
+    header.className = 'flex items-center justify-between gap-2 px-2.5 py-2 mb-1 rounded bg-surface-container-low border border-outline-variant text-xs';
+    header.innerHTML =
+      '<span class="font-medium text-on-surface">Kết quả phân tích (' + result.metrics.totalItems + ' mục)</span>' +
+      '<span class="font-mono text-on-surface-variant">Đang hiển thị cấp 0–2 (' + slice.length + '/' + visible.length + ')</span>';
+    auditTreeEl.appendChild(header);
+
+    var list = document.createElement('div');
+    list.className = 'flex flex-col gap-0.5';
+
+    slice.forEach(function (it) {
+      var pad = it.depth * 14;
+      var dotClass = it.status === 'ok' ? 'bg-success-dot' : (it.status === 'warn' ? 'bg-warning-dot' : 'bg-error-dot');
+      var icon = it.type === 'folder' ? 'folder' : 'description';
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.paddingLeft = (10 + pad) + 'px';
+      btn.className = 'w-full text-left flex items-center justify-between gap-2 pr-2.5 py-1.5 rounded hover:bg-surface-container-low text-sm';
+      btn.innerHTML =
+        '<div class="flex items-center gap-2 min-w-0">' +
+          '<span class="material-symbols-outlined text-[16px] text-primary shrink-0">' + icon + '</span>' +
+          '<span class="font-mono text-mono-xs text-on-surface truncate">' + it.name + '</span>' +
+        '</div>' +
+        '<div class="flex items-center gap-2 shrink-0">' +
+          (it.type !== 'folder' ? '<span class="font-mono text-[10px] text-on-surface-variant">' + window.FolderFlowAnalyzer.formatBytes1024(it.size) + '</span>' : '') +
+          '<span class="w-2 h-2 rounded-full ' + dotClass + '"></span>' +
+        '</div>';
+
+      btn.addEventListener('click', function () {
+        var errHtml = it.errors.length
+          ? it.errors.map(function (e) {
+              return '<li class="p-2 rounded bg-error-tint border border-error-container text-xs text-on-error-container">' + e + '</li>';
+            }).join('')
+          : '<li class="p-2 rounded bg-success-container text-xs text-on-success-container">Không phát hiện lỗi đặt tên hoặc cấu trúc.</li>';
+
+        inspectorEl.innerHTML =
+          '<div class="flex flex-col gap-2 pb-3 border-b border-outline-variant">' +
+            '<span class="font-mono text-mono-xs text-primary uppercase">' + it.type + ' · cấp ' + it.depth + '</span>' +
+            '<h2 class="font-headline text-headline-md text-on-surface break-words">' + it.name + '</h2>' +
+            '<code class="font-mono text-mono-xs bg-surface-container-low p-2 rounded border border-outline-variant break-all">' + it.path + '</code>' +
+          '</div>' +
+          '<div class="flex flex-col gap-2 mt-2">' +
+            '<h3 class="font-title text-title-sm text-on-surface">Kiểm tra (' + it.errors.length + ' lưu ý)</h3>' +
+            '<ul class="flex flex-col gap-1.5">' + errHtml + '</ul>' +
+          '</div>';
+      });
+
+      list.appendChild(btn);
+    });
+
+    auditTreeEl.appendChild(list);
+  }
+
   function handleJsonFiles(fileList) {
     if (!fileList || !fileList.length) return;
     if (uploadSpinnerEl) uploadSpinnerEl.removeAttribute('hidden');
 
-    var incoming = Array.prototype.slice.call(fileList);
-    setTimeout(function () {
-      incoming.forEach(function (f) {
-        uploadedFiles.push(f);
-      });
-      renderUploadedFiles();
-      if (headerFileName) headerFileName.textContent = uploadedFiles[0].name;
+    var file = fileList[0];
+    uploadedFiles.push(file);
+    renderUploadedFiles();
+    if (headerFileName) headerFileName.textContent = file.name;
+
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      setTimeout(function () {
+        try {
+          var parsed = JSON.parse(ev.target.result);
+          if (window.FolderFlowAnalyzer) {
+            var result = window.FolderFlowAnalyzer.analyze(parsed);
+            updateDashboardMetrics(result.metrics);
+            renderAnalyzedTree(result);
+          }
+        } catch (err) {
+          alert('File JSON không hợp lệ: ' + err.message);
+        } finally {
+          if (uploadSpinnerEl) uploadSpinnerEl.setAttribute('hidden', '');
+        }
+      }, 200);
+    };
+    reader.onerror = function () {
       if (uploadSpinnerEl) uploadSpinnerEl.setAttribute('hidden', '');
-    }, 350);
+      alert('Không đọc được file.');
+    };
+    reader.readAsText(file);
   }
 
   document.getElementById('btn-import-json').addEventListener('click', function () {
