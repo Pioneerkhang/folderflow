@@ -1486,4 +1486,5 @@ function renderAnalyzedTree(result, keepSelectedId) {
   // Khởi chạy V1.1.0
   initHandbookTree();
   initFloatingChecklist();
+  initSandboxViewSwitcher();
 })();
