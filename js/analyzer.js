@@ -1,65 +1,54 @@
-/* FolderFlow — js/analyzer.js (v1.5.1)
- * Đồng bộ index.html v1.5.1, css/style.css v1.5.1 & js/app.js v1.5.1
- */
 window.FolderFlowAnalyzer = (function () {
-  var BAD_NAME_REGEX = /(_final|_chot|_chốt|new folder|untitled|copy of|bản sao của|bản sao|ban sao|không có tiêu đề|chưa có tiêu đề|khong co tieu de|chua co tieu de|\(\d+\)\s*(?=\.[^.]+$|$))/i;
+  var BAD_NAME_REGEX = /(_final|_chot|_chốt|new folder|thư mục mới|thu muc moi|untitled|copy of|bản sao của|ban sao cua|bản sao|ban sao|không có tiêu đề|khong co tieu de|chưa có tiêu đề|chua co tieu de|\(\d+\)\s*(?=\.[^.]+$|$))/i;
   var TOO_MANY_UNDERSCORES = /_.*_.*_/;
 
-  function normalizeText(str) {
-    return String(str == null ? '' : str).normalize('NFC').replace(/\u00A0/g, ' ');
-  }
-
   function formatBytes1024(bytes) {
-    var n = Number(bytes);
-    if (!isFinite(n) || n <= 0) return '0 B';
+    var b = Number(bytes) || 0;
+    if (b < 1) return '0 B';
     var k = 1024;
     var sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    var i = Math.max(0, Math.min(sizes.length - 1, Math.floor(Math.log(n) / Math.log(k))));
-    return (n / Math.pow(k, i)).toFixed(i > 1 ? 2 : 0) + ' ' + sizes[i];
+    var i = Math.min(sizes.length - 1, Math.floor(Math.log(b) / Math.log(k)));
+    return (b / Math.pow(k, i)).toFixed(i > 1 ? 2 : 0) + ' ' + sizes[i];
+  }
+
+  function normalizePath(p) {
+    return String(p || '').replace(/[\\/]+$/, '').trim();
   }
 
   function getItemSize(it) {
-    var sz = Number(it.sizeBytes != null ? it.sizeBytes : it.size);
-    return isFinite(sz) && sz > 0 ? sz : 0;
+    var raw = it && it.sizeBytes != null ? it.sizeBytes : (it ? it.size : 0);
+    var n = Number(raw);
+    return (!isNaN(n) && n > 0) ? n : 0;
   }
 
   function getItemCount(it) {
-    var c = Number(it.count);
-    return (isFinite(c) && c > 0) ? Math.floor(c) : 1;
+    var c = Number(it && it.count);
+    return (!isNaN(c) && c > 0) ? Math.floor(c) : 1;
   }
 
-  function getItemDepth(it) {
-    var d = Number(it.depth);
-    return (isFinite(d) && d >= 0) ? Math.floor(d) : 0;
-  }
-
-  function isFolderType(it) {
-    return String(it.type || '').toLowerCase() === 'folder';
-  }
-
-  function isMultiImageBundle(it, count) {
-    return String(it.type || '').toLowerCase() === 'image-bundle' && count > 1;
+  function isFolderItem(it) {
+    return !!(it && (it.type === 'folder' || it.mimeType === 'application/vnd.google-apps.folder'));
   }
 
   function getItemName(it) {
-    if (it.name) return String(it.name);
-    var p = String(it.path || '');
-    var parts = p.split(/\s*>\s*|\//).filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : 'unnamed';
+    if (it && it.name) return String(it.name).normalize('NFC');
+    var p = normalizePath(it && it.path);
+    var parts = p.split(/\s*>\s*|[\\/]+/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1].normalize('NFC') : 'unnamed';
   }
 
   function getItemPath(it, name) {
-    return String(it.path || name);
+    var p = normalizePath(it && it.path);
+    return p ? p.normalize('NFC') : name;
   }
 
   function getParentPath(it, fullPath) {
-    var p = String(fullPath || '');
+    var p = normalizePath(fullPath);
     var idx = p.lastIndexOf(' > ');
     if (idx > 0) return p.slice(0, idx);
-    if (it.parent) return String(it.parent);
-    var slash = p.lastIndexOf('/');
-    if (slash > 0) return p.slice(0, slash);
-    return 'ROOT';
+    var lastSep = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+    if (lastSep > 0) return p.slice(0, lastSep);
+    return (it && it.parent) ? normalizePath(it.parent) : 'ROOT';
   }
 
   function analyze(rawJson, options) {
@@ -67,8 +56,9 @@ window.FolderFlowAnalyzer = (function () {
     var ignoreRootCheck = !!options.ignoreRootCheck;
     var pinnedRootPaths = options.pinnedRootPaths || {};
 
-    var rawItems = Array.isArray(rawJson) ? rawJson : (rawJson && Array.isArray(rawJson.items) ? rawJson.items : []);
-    var items = rawItems.filter(function (it) { return it && typeof it === 'object'; });
+    var items = Array.isArray(rawJson)
+      ? rawJson
+      : (rawJson && Array.isArray(rawJson.items) ? rawJson.items : []);
 
     var totalFolders = 0;
     var totalFiles = 0;
@@ -79,11 +69,12 @@ window.FolderFlowAnalyzer = (function () {
     var sizeItemsMap = {};
     var folderChildCount = {};
 
-    // Lượt 1: Thống kê tổng, đếm mục thực tế (tính cả count của image-bundle) & gom nhóm trùng dung lượng
+    // Lượt 1: Thống kê tổng, đếm mục trực tiếp (tính cả count gói gộp) & gom nhóm trùng dung lượng
     items.forEach(function (it, idx) {
+      if (!it || typeof it !== 'object') return;
       var name = getItemName(it);
       var fullPath = getItemPath(it, name);
-      var isFolder = isFolderType(it);
+      var isFolder = isFolderItem(it);
       var count = isFolder ? 1 : getItemCount(it);
 
       if (isFolder) {
@@ -92,7 +83,7 @@ window.FolderFlowAnalyzer = (function () {
         totalFiles += count;
         var sz = getItemSize(it);
         totalSize += sz;
-        if (sz >= 1024 * 1024 && !isMultiImageBundle(it, count)) {
+        if (sz >= 1024 * 1024) {
           if (!sizeItemsMap[sz]) sizeItemsMap[sz] = [];
           sizeItemsMap[sz].push({
             idx: idx,
@@ -121,24 +112,25 @@ window.FolderFlowAnalyzer = (function () {
       if (folderChildCount[p] > 400) overloaded++;
     });
 
-    // Lượt 2: Gắn cờ 5 đèn lỗi dọc cố định + chi tiết + file trùng khớp
-    var enriched = items.map(function (it, idx) {
+    // Lượt 2: Gắn cờ 5 tiêu chí cố định + danh sách lỗi + file trùng khớp
+    var enriched = [];
+    items.forEach(function (it, idx) {
+      if (!it || typeof it !== 'object') return;
       var name = getItemName(it);
-      var nameForCheck = normalizeText(name);
       var fullPath = getItemPath(it, name);
       var parentPath = getParentPath(it, fullPath);
-      var isFolder = isFolderType(it);
+      var isFolder = isFolderItem(it);
       var isFile = !isFolder;
-      var count = isFolder ? 1 : getItemCount(it);
       var size = getItemSize(it);
-      var depth = getItemDepth(it);
+      var depthRaw = Number(it.depth);
+      var depth = (!isNaN(depthRaw) && depthRaw >= 0) ? Math.floor(depthRaw) : 0;
       var childCount = isFolder ? (folderChildCount[fullPath] || 0) : 0;
 
       var isPinnedRoot = !!pinnedRootPaths[fullPath];
       var flagRootFile = isFile && depth === 1 && !ignoreRootCheck && !isPinnedRoot;
-      var flagBadName = BAD_NAME_REGEX.test(nameForCheck);
-      var flagFormat = TOO_MANY_UNDERSCORES.test(nameForCheck);
-      var dupGroup = (isFile && !isMultiImageBundle(it, count) && size >= 1024 * 1024 && sizeItemsMap[size] && sizeItemsMap[size].length > 1)
+      var flagBadName = BAD_NAME_REGEX.test(name);
+      var flagFormat = TOO_MANY_UNDERSCORES.test(name);
+      var dupGroup = (isFile && size >= 1024 * 1024 && sizeItemsMap[size] && sizeItemsMap[size].length > 1)
         ? sizeItemsMap[size].filter(function (x) { return x.idx !== idx; })
         : [];
       var flagDuplicate = dupGroup.length > 0;
@@ -167,15 +159,15 @@ window.FolderFlowAnalyzer = (function () {
       var hasRed = flagRootFile || flagBadName;
       var hasWarn = flagFormat || flagDuplicate || flagOverloaded;
 
-      return {
+      enriched.push({
         id: 'scan-' + idx,
         name: name,
         path: fullPath,
         parent: parentPath,
-        type: it.type ? String(it.type) : 'file',
+        type: isFolder ? 'folder' : (it.type || 'file'),
         depth: depth,
         size: size,
-        count: count,
+        count: getItemCount(it),
         childCount: childCount,
         modified: it.modified || '',
         pinnedRoot: isPinnedRoot,
@@ -189,10 +181,9 @@ window.FolderFlowAnalyzer = (function () {
         },
         errors: errors,
         status: hasRed ? 'error' : (hasWarn ? 'warn' : 'ok')
-      };
+      });
     });
 
-    // Chấm điểm /100 theo tỷ lệ lỗi thực tế
     var totalDenominator = Math.max(1, enriched.length);
     var rootPenalty = Math.min(25, Math.round((rootFiles / Math.max(10, totalDenominator)) * 120) + (rootFiles > 0 ? 3 : 0));
     var namingPenalty = Math.min(25, Math.round((namingErrors / Math.max(10, totalDenominator)) * 140) + (namingErrors > 0 ? 2 : 0));
@@ -201,8 +192,8 @@ window.FolderFlowAnalyzer = (function () {
     var score = Math.max(10, 100 - (rootPenalty + namingPenalty + dupPenalty + overPenalty));
 
     return {
-      rootName: rawJson && rawJson.rootName ? rawJson.rootName : '',
-      scannedAt: rawJson && (rawJson.exportedAt || rawJson.scanned_at) ? (rawJson.exportedAt || rawJson.scanned_at) : '',
+      rootName: rawJson && rawJson.rootName ? String(rawJson.rootName) : '',
+      scannedAt: rawJson && (rawJson.exportedAt || rawJson.scanned_at) ? String(rawJson.exportedAt || rawJson.scanned_at) : '',
       metrics: {
         totalItems: enriched.length,
         totalFolders: totalFolders,
@@ -220,7 +211,9 @@ window.FolderFlowAnalyzer = (function () {
   }
 
   return {
+    version: '1.5.1',
     analyze: analyze,
-    formatBytes1024: formatBytes1024
+    formatBytes1024: formatBytes1024,
+    normalizePath: normalizePath
   };
 })();
