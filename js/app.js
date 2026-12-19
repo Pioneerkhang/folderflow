@@ -1546,8 +1546,8 @@ function renderAnalyzedTree(result, keepSelectedId) {
     return fmt === 'YYYY-MM-DD' ? (yyyy + '-' + mm + '-' + dd) : (dd + ' ' + mm + ' ' + yyyy);
   }
 
-  function cleanBaseName(rawName, isFolder) {
-    var s = String(rawName || '').trim();
+function cleanBaseName(rawName, isFolder) {
+    var s = String(rawName || '').normalize('NFC').trim();
     var ext = '';
     if (!isFolder) {
       var dot = s.lastIndexOf('.');
@@ -1557,7 +1557,7 @@ function renderAnalyzedTree(result, keepSelectedId) {
       }
     }
     s = s
-      .replace(/^(bản sao của|copy of)\s*/i, '')
+      .replace(/(bản sao của|copy of)\s*/gi, ' ')
       .replace(/(_final|_chot|không có tiêu đề|chưa có tiêu đề|untitled|new folder)/gi, ' ')
       .replace(/\s*\(\d+\)\s*$/g, '')
       .replace(/_/g, ' ')
