@@ -1,8 +1,9 @@
 (function () {
   // =====================================
-  // 0. CHUYỂN CHẾ ĐỘ (HEADER TABS)
+  // 0. CHUYỂN CHẾ ĐỘ (HEADER TABS — 3 TAB)
   // =====================================
   var viewAudit = document.getElementById('view-audit');
+  var viewTemplates = document.getElementById('view-templates');
   var viewSandbox = document.getElementById('view-sandbox');
   var headerFileName = document.getElementById('header-file-name');
   var headerFileIcon = document.getElementById('header-file-icon');
@@ -22,15 +23,21 @@
       }
     });
 
-    if (mode === 'sandbox' || mode === 'templates') {
-      viewAudit.setAttribute('hidden', '');
-      viewSandbox.removeAttribute('hidden');
+    if (viewAudit) viewAudit.setAttribute('hidden', '');
+    if (viewTemplates) viewTemplates.setAttribute('hidden', '');
+    if (viewSandbox) viewSandbox.setAttribute('hidden', '');
+
+    if (mode === 'templates') {
+      if (viewTemplates) viewTemplates.removeAttribute('hidden');
+      headerFileName.textContent = 'naming_presets.json';
+      headerFileIcon.textContent = 'style';
+    } else if (mode === 'sandbox') {
+      if (viewSandbox) viewSandbox.removeAttribute('hidden');
       headerFileName.textContent = 'sandbox_draft.json';
       headerFileIcon.textContent = 'edit_note';
     } else {
-      viewSandbox.setAttribute('hidden', '');
-      viewAudit.removeAttribute('hidden');
-      headerFileName.textContent = 'drive_snapshot.json';
+      if (viewAudit) viewAudit.removeAttribute('hidden');
+      headerFileName.textContent = uploadedFiles.length > 0 ? uploadedFiles[0].name : 'drive_snapshot.json';
       headerFileIcon.textContent = 'description';
     }
   }
@@ -41,13 +48,66 @@
     });
   });
 
-  // Import JSON trigger
+  // =====================================
+  // 1. QUẢN LÝ FILE .JSON TRÊN RAM + SPINNER
+  // =====================================
+  var uploadedFiles = [];
+  var headerUploadInput = document.getElementById('json-upload-input');
+  var panelUploadInput = document.getElementById('json-file-input');
+  var uploadListEl = document.getElementById('uploaded-file-list');
+  var uploadSpinnerEl = document.getElementById('upload-spinner');
+
+  function formatBytes1024(bytes) {
+    if (!bytes) return '0 B';
+    var k = 1024;
+    var sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = Math.floor(Math.log(bytes) / Math.log(k));
+    return (bytes / Math.pow(k, i)).toFixed(i > 1 ? 2 : 0) + ' ' + sizes[i];
+  }
+
+  function renderUploadedFiles() {
+    if (!uploadListEl) return;
+    uploadListEl.innerHTML = uploadedFiles.map(function (f) {
+      return '<li class="flex items-center justify-between gap-2 px-2 py-1 rounded bg-surface-container-low border border-outline-variant">' +
+        '<span class="truncate">' + f.name + '</span>' +
+        '<span class="shrink-0 opacity-75">' + formatBytes1024(f.size) + '</span>' +
+        '</li>';
+    }).join('');
+  }
+
+  function handleJsonFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    if (uploadSpinnerEl) uploadSpinnerEl.removeAttribute('hidden');
+
+    var incoming = Array.prototype.slice.call(fileList);
+    setTimeout(function () {
+      incoming.forEach(function (f) {
+        uploadedFiles.push(f);
+      });
+      renderUploadedFiles();
+      if (headerFileName) headerFileName.textContent = uploadedFiles[0].name;
+      if (uploadSpinnerEl) uploadSpinnerEl.setAttribute('hidden', '');
+    }, 350);
+  }
+
   document.getElementById('btn-import-json').addEventListener('click', function () {
-    document.getElementById('json-upload-input').click();
+    if (headerUploadInput) headerUploadInput.click();
   });
+  if (headerUploadInput) {
+    headerUploadInput.addEventListener('change', function (e) {
+      handleJsonFiles(e.target.files);
+      e.target.value = '';
+    });
+  }
+  if (panelUploadInput) {
+    panelUploadInput.addEventListener('change', function (e) {
+      handleJsonFiles(e.target.files);
+      e.target.value = '';
+    });
+  }
 
   // =====================================
-  // 1. MÀN HÌNH 1: PHÂN TÍCH DRIVE (AUDIT)
+  // 2. MÀN HÌNH 1: PHÂN TÍCH DRIVE (AUDIT & HANDBOOK)
   // =====================================
   var nodeData = {
     'err-caption-beevent': {
@@ -59,7 +119,7 @@
         'File lẻ nằm trần ở cấp 1',
         'Thiếu tiền tố dự án/ngày chuẩn YYYY-MM'
       ],
-      suggestedName: '2026-09_Beevent_Caption',
+      suggestedName: '2026-09 Beevent Caption',
       targetFolder: '03 Các dự án > Beevent'
     },
     'err-kich-ban': {
@@ -71,7 +131,7 @@
         'Chứa ký tự "/" và dấu tiếng Việt không chuẩn trong tên tệp',
         'File lẻ nằm trần ở cấp 1'
       ],
-      suggestedName: '2026-12-05_Beevent_KichBan',
+      suggestedName: '2026-12-05 Beevent KichBan',
       targetFolder: '03 Các dự án > Beevent'
     },
     'err-budget-final': {
@@ -83,7 +143,7 @@
         'File lẻ nằm trần ở cấp 1',
         'Hậu tố phiên bản không chuẩn ("_final_v2_CHOT")'
       ],
-      suggestedName: '2026-09_ChạmCrew_Budget_v02.xlsx',
+      suggestedName: '2026-09 ChạmCrew Budget v02.xlsx',
       targetFolder: '01 Thông tin tổng quan'
     },
     'folder-05': {
@@ -95,7 +155,7 @@
         'Phát hiện bản sao lưu .zip trùng dung lượng (1.15 GB)',
         'Thư mục vượt ngưỡng 400 tệp, nên chia theo ngày chụp'
       ],
-      suggestedName: '05 Trạm nhận ảnh nhanh/2026-09_RAW_Day1',
+      suggestedName: '05 Trạm nhận ảnh nhanh/2026-09 RAW Day1',
       targetFolder: 'Xóa bản RAW_HienTruong_backup (1).zip'
     },
     'file-zip-dup': {
@@ -116,6 +176,8 @@
   var rootFiles = 8;
   var namingErrors = 5;
 
+  var auditTreeEl = document.getElementById('audit-tree');
+  var inspectorEl = document.getElementById('audit-inspector');
   var rows = document.querySelectorAll('.tree-row');
   var titleEl = document.getElementById('inspector-title');
   var pathEl = document.getElementById('inspector-path');
@@ -131,7 +193,7 @@
 
   function selectNode(id) {
     var data = nodeData[id];
-    if (!data) return;
+    if (!data || !titleEl) return;
     currentId = id;
     rows.forEach(function (r) {
       var isTarget = r.getAttribute('data-node-id') === id;
@@ -164,7 +226,70 @@
     });
   });
 
-  // Preset toggles
+  // Nạp Handbook 6 mục làm cây mặc định (nếu có dữ liệu từ js/data-handbook.js)
+  function initHandbookTree() {
+    if (!auditTreeEl || !inspectorEl || !window.FOLDERFLOW_HANDBOOK) return;
+
+    var iconMap = {
+      folder: 'folder',
+      doc: 'article',
+      sheet: 'table_chart',
+      slide: 'slideshow',
+      form: 'assignment',
+      file: 'description'
+    };
+
+    var wrapper = document.createElement('div');
+    wrapper.className = 'flex flex-col gap-1';
+
+    var rootHeader = document.createElement('div');
+    rootHeader.className = 'flex items-center justify-between gap-3 px-2.5 py-2 rounded bg-surface-container-low border border-outline-variant mb-1';
+    rootHeader.innerHTML =
+      '<div class="flex items-center gap-2 min-w-0">' +
+        '<span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: \'FILL\' 1;" aria-hidden="true">menu_book</span>' +
+        '<span class="font-mono text-mono-sm text-on-surface font-medium truncate">Handbook hướng dẫn FolderFlow</span>' +
+      '</div>' +
+      '<span class="font-mono text-mono-xs text-on-surface-variant shrink-0">' + window.FOLDERFLOW_HANDBOOK.length + ' mục</span>';
+    wrapper.appendChild(rootHeader);
+
+    var listBox = document.createElement('div');
+    listBox.className = 'pl-4 ml-2.5 border-l border-outline-variant flex flex-col gap-0.5';
+
+    window.FOLDERFLOW_HANDBOOK.forEach(function (item, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hb-row w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-surface-container-low transition-colors duration-state-change ease-state-change';
+      btn.innerHTML =
+        '<div class="flex items-center gap-2 min-w-0">' +
+          '<span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">' + (iconMap[item.type] || 'description') + '</span>' +
+          '<span class="font-body text-body-sm text-on-surface truncate">' + item.title + '</span>' +
+        '</div>' +
+        '<span class="font-mono text-mono-xs text-on-surface-variant shrink-0">' + item.type + '</span>';
+
+      btn.addEventListener('click', function () {
+        listBox.querySelectorAll('.hb-row').forEach(function (r) {
+          r.classList.remove('bg-surface-container-low', 'border', 'border-outline-variant');
+        });
+        btn.classList.add('bg-surface-container-low', 'border', 'border-outline-variant');
+        inspectorEl.innerHTML =
+          '<div class="flex flex-col gap-2 pb-3 border-b border-outline-variant">' +
+            '<span class="font-mono text-mono-xs text-primary uppercase">' + item.type + '</span>' +
+            '<h2 class="font-headline text-headline-md text-on-surface">' + item.title + '</h2>' +
+            '<p class="font-body text-body-sm text-on-surface-variant">' + item.summary + '</p>' +
+          '</div>' +
+          '<div class="font-body text-body-sm text-on-surface leading-relaxed">' + item.content + '</div>';
+      });
+
+      listBox.appendChild(btn);
+      if (idx === 0) btn.click();
+    });
+
+    wrapper.appendChild(listBox);
+    auditTreeEl.innerHTML = '';
+    auditTreeEl.appendChild(wrapper);
+  }
+
+  // Preset toggles (đang nằm bên tab Mẫu sẵn)
   var toggles = document.querySelectorAll('.preset-toggle');
   toggles.forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -186,26 +311,31 @@
     });
   });
 
-  // Accept / Dismiss inspector actions
-  document.getElementById('btn-accept-suggestion').addEventListener('click', function () {
-    score = Math.min(100, score + 6);
-    rootFiles = Math.max(0, rootFiles - 1);
-    namingErrors = Math.max(0, namingErrors - 1);
-    scoreValEl.textContent = String(score);
-    scoreBarEl.style.width = score + '%';
-    rootMetricEl.textContent = String(rootFiles);
-    namingMetricEl.textContent = String(namingErrors);
-    feedbackTextEl.textContent = 'Đã chuyển "' + (nodeData[currentId] ? nodeData[currentId].suggestedName : '') + '" vào thư mục đích.';
-    feedbackEl.removeAttribute('hidden');
-  });
-
-  document.getElementById('btn-dismiss-suggestion').addEventListener('click', function () {
-    feedbackTextEl.textContent = 'Đã bỏ qua cảnh báo cho mục này.';
-    feedbackEl.removeAttribute('hidden');
-  });
+  // Accept / Dismiss inspector actions (khi dùng dữ liệu demo cũ)
+  var acceptBtn = document.getElementById('btn-accept-suggestion');
+  var dismissBtn = document.getElementById('btn-dismiss-suggestion');
+  if (acceptBtn) {
+    acceptBtn.addEventListener('click', function () {
+      score = Math.min(100, score + 6);
+      rootFiles = Math.max(0, rootFiles - 1);
+      namingErrors = Math.max(0, namingErrors - 1);
+      scoreValEl.textContent = String(score);
+      scoreBarEl.style.width = score + '%';
+      rootMetricEl.textContent = String(rootFiles);
+      namingMetricEl.textContent = String(namingErrors);
+      feedbackTextEl.textContent = 'Đã chuyển "' + (nodeData[currentId] ? nodeData[currentId].suggestedName : '') + '" vào thư mục đích.';
+      feedbackEl.removeAttribute('hidden');
+    });
+  }
+  if (dismissBtn) {
+    dismissBtn.addEventListener('click', function () {
+      feedbackTextEl.textContent = 'Đã bỏ qua cảnh báo cho mục này.';
+      feedbackEl.removeAttribute('hidden');
+    });
+  }
 
   // =====================================
-  // 2. MÀN HÌNH 2: BẢNG THỬ NGHIỆM (SANDBOX)
+  // 3. MÀN HÌNH 3: BẢNG THỬ NGHIỆM (SANDBOX)
   // =====================================
   var tbody = document.getElementById('sandbox-table-body');
   var toast = document.getElementById('sandbox-toast');
@@ -231,7 +361,7 @@
       });
       window.localStorage.setItem('folderflow_sandbox_draft', JSON.stringify(draftRows));
     } catch (e) {
-      // Bỏ qua lỗi khi chạy trong sandbox không hỗ trợ localStorage
+      // Bỏ qua lỗi khi chạy trong môi trường không hỗ trợ localStorage
     }
   }
 
@@ -270,7 +400,7 @@
     var delBtn = e.target.closest('.btn-delete-row');
     if (addBtn) {
       var tr = addBtn.closest('tr');
-      tr.insertAdjacentHTML('afterend', createRowHtml('00_ThuMucConMoi', 'Mô tả ngắn những gì được phép lưu ở đây', 'Team', 1));
+      tr.insertAdjacentHTML('afterend', createRowHtml('00 Thư mục con mới', 'Mô tả ngắn những gì được phép lưu ở đây', 'Team', 1));
       saveDraft();
     } else if (delBtn) {
       var row = delBtn.closest('tr');
@@ -292,9 +422,9 @@
   var templates = {
     'event-agency': [
       ['01 Thông tin tổng quan', 'Brief khách hàng, hợp đồng, timeline tổng & bảng phân công', 'Admin', 0],
-      ['02 Các dự án đang chạy', 'Mỗi sự kiện 1 thư mục con đặt tên theo YYYY-MM_TênSựKiện', 'Leader', 0],
-      ['2026-09_Beevent', 'Kịch bản MC, danh sách khách mời & file chạy chương trình', 'Content', 1],
-      ['01_AnhChinhMau', 'Chỉ up ảnh đã chỉnh màu, không up file gốc', 'Media', 2],
+      ['02 Các dự án đang chạy', 'Mỗi sự kiện 1 thư mục con đặt tên theo YYYY-MM TênSựKiện', 'Leader', 0],
+      ['2026-09 Beevent', 'Kịch bản MC, danh sách khách mời & file chạy chương trình', 'Content', 1],
+      ['01 Ảnh chỉnh màu', 'Chỉ up ảnh đã chỉnh màu, không up file gốc', 'Media', 2],
       ['03 Ấn phẩm thiết kế & In ấn', 'File PDF xuất in, backdrop, standee và bộ nhận diện sự kiện', 'Design', 0],
       ['04 Kho lưu trữ (Archive)', 'Chuyển các dự án đã kết thúc > 30 ngày vào đây để nhẹ Drive', 'Admin', 0]
     ],
@@ -341,4 +471,63 @@
       showToast('Đã sẵn sàng: "' + action + '" cho cấu trúc hiện tại.');
     });
   });
+
+  // =====================================
+  // 4. FLOATING CHECKLIST (THU GỌN / MỞ RỘNG)
+  // =====================================
+  function initFloatingChecklist() {
+    var box = document.getElementById('floating-checklist');
+    var toggleBtn = document.getElementById('checklist-toggle');
+    var body = document.getElementById('checklist-body');
+    var progress = document.getElementById('checklist-progress');
+    var arrow = document.getElementById('checklist-arrow');
+    if (!box || !toggleBtn || !body || !window.FOLDERFLOW_CHECKLIST) return;
+
+    var KEY = 'folderflow_checklist_v1';
+    var saved = {};
+    try {
+      saved = JSON.parse(window.localStorage.getItem(KEY) || '{}');
+    } catch (e) {
+      saved = {};
+    }
+
+    var items = window.FOLDERFLOW_CHECKLIST;
+
+    function updateProgress() {
+      var done = items.filter(function (_, i) { return !!saved[i]; }).length;
+      if (progress) progress.textContent = done + '/' + items.length;
+    }
+
+    body.innerHTML = '';
+    items.forEach(function (label, i) {
+      var row = document.createElement('label');
+      row.className = 'ff-checklist-item';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!saved[i];
+      cb.addEventListener('change', function () {
+        saved[i] = cb.checked;
+        try {
+          window.localStorage.setItem(KEY, JSON.stringify(saved));
+        } catch (e) {}
+        updateProgress();
+      });
+      var span = document.createElement('span');
+      span.textContent = label;
+      row.appendChild(cb);
+      row.appendChild(span);
+      body.appendChild(row);
+    });
+
+    toggleBtn.addEventListener('click', function () {
+      var collapsed = box.classList.toggle('is-collapsed');
+      if (arrow) arrow.textContent = collapsed ? '▲' : '▼';
+    });
+
+    updateProgress();
+  }
+
+  // Khởi chạy V1.1.0
+  initHandbookTree();
+  initFloatingChecklist();
 })();
