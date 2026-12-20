@@ -577,7 +577,7 @@
       var db = document.createElement('button');
       db.type = 'button';
       var isSel = selectedDepthFilter === dn;
-      var warnClass = dn >= 4 ? ' text-error-dot' : '';
+      var warnClass = dn >= 4 ? ' text-on-error-container' : '';
       db.setAttribute('aria-pressed', String(isSel));
       db.className = isSel
         ? 'px-2 py-0.5 rounded bg-primary text-on-primary font-mono'
@@ -708,8 +708,7 @@
           prevB.textContent = '▲';
           prevB.setAttribute('aria-label', 'Xem 5 mục trước');
           prevB.disabled = showAll || offset === 0;
-          prevB.className = 'px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest disabled:opacity-40';
-          prevB.addEventListener('click', function () {
+          prevB.className = 'inline-flex items-center justify-center min-w-[28px] min-h-[28px] px-2 py-1 rounded border border-outline-variant bg-surface-container-lowest disabled:opacity-40';          prevB.addEventListener('click', function () {
             treeColOffsets[cfg.colIdx] = Math.max(0, offset - 5);
             renderAnalyzedTree(result, selectedItemId);
           });
@@ -722,8 +721,7 @@
           nextB.textContent = '▼';
           nextB.setAttribute('aria-label', 'Xem 5 mục tiếp theo');
           nextB.disabled = showAll || (offset + 5 >= cfg.items.length);
-          nextB.className = 'px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest disabled:opacity-40';
-          nextB.addEventListener('click', function () {
+          nextB.className = 'inline-flex items-center justify-center min-w-[28px] min-h-[28px] px-2 py-1 rounded border border-outline-variant bg-surface-container-lowest disabled:opacity-40';          nextB.addEventListener('click', function () {
             treeColOffsets[cfg.colIdx] = offset + 5;
             renderAnalyzedTree(result, selectedItemId);
           });
@@ -735,8 +733,7 @@
           var toggleAllB = document.createElement('button');
           toggleAllB.type = 'button';
           toggleAllB.textContent = showAll ? 'Thu 5' : 'All';
-          toggleAllB.className = 'px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest hover:border-primary';
-          toggleAllB.addEventListener('click', function () {
+          toggleAllB.className = 'inline-flex items-center justify-center min-h-[28px] px-2 py-1 rounded border border-outline-variant bg-surface-container-lowest hover:border-primary';          toggleAllB.addEventListener('click', function () {
             treeShowAllInCol[cfg.colIdx] = !showAll;
             renderAnalyzedTree(result, selectedItemId);
           });
@@ -1030,7 +1027,7 @@
     if (errorsEl) {
       errorsEl.innerHTML = data.errors.map(function (err) {
         return '<li class="flex items-start gap-2 p-2.5 rounded bg-error-tint border border-error-container">' +
-          '<span class="material-symbols-outlined text-[16px] text-error-dot mt-0.5 shrink-0" aria-hidden="true">close</span>' +
+          '<span class="material-symbols-outlined text-[16px] text-on-error-container mt-0.5 shrink-0" aria-hidden="true">close</span>' +
           '<span class="font-body text-body-sm text-on-error-container">' + escapeHtml(err) + '</span>' +
           '</li>';
       }).join('');
@@ -1183,19 +1180,45 @@
     });
   }
 
-  function saveDraft() {
+function saveDraft() {
     if (!tbody) return;
     try {
       var draftRows = [];
       tbody.querySelectorAll('tr').forEach(function (tr) {
         var inputs = tr.querySelectorAll('input');
+        var ownerEl = tr.querySelector('td:nth-child(3) span');
         if (inputs.length >= 2) {
-          draftRows.push({ name: inputs[0].value, note: inputs[1].value });
+          draftRows.push({
+            name: inputs[0].value,
+            note: inputs[1].value,
+            owner: ownerEl ? ownerEl.textContent.trim() : 'Team',
+            level: getRowIndentLevel(tr)
+          });
         }
       });
       window.localStorage.setItem('folderflow_sandbox_draft', JSON.stringify(draftRows));
     } catch (e) {
       // Bỏ qua lỗi khi chạy trong môi trường không hỗ trợ localStorage
+    }
+  }
+
+  function loadDraft() {
+    if (!tbody) return;
+    try {
+      var raw = window.localStorage.getItem('folderflow_sandbox_draft');
+      if (!raw) return;
+      var draftRows = JSON.parse(raw);
+      if (!Array.isArray(draftRows) || !draftRows.length) return;
+      tbody.innerHTML = draftRows.map(function (r) {
+        return createRowHtml(
+          r.name || '',
+          r.note || '',
+          r.owner || 'Team',
+          Number(r.level) || 0
+        );
+      }).join('');
+    } catch (e) {
+      // Bỏ qua nếu dữ liệu nháp cũ lỗi định dạng
     }
   }
 
@@ -1223,7 +1246,7 @@
           '<button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">' +
             '<span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>' +
           '</button>' +
-          '<button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">' +
+          '<button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-on-error-container transition-colors duration-state-change ease-state-change">' +
             '<span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>' +
           '</button>' +
         '</div>' +
@@ -1510,7 +1533,7 @@
           (activeRow.level < 2
             ? '<button id="sb-btn-add-child" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-primary text-on-primary text-xs hover:opacity-90">+ Thêm nhánh con</button>'
             : '') +
-          '<button id="sb-btn-del" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-surface-container-low border border-outline-variant text-error-dot text-xs hover:bg-error-tint">Xóa nhánh này</button>' +
+          '<button id="sb-btn-del" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded bg-surface-container-low border border-outline-variant text-on-error-container text-xs hover:bg-error-tint">Xóa nhánh này</button>' +
         '</div>';
 
       layout.appendChild(side);
@@ -1752,10 +1775,9 @@
           ? 'bg-primary text-on-primary border-primary'
           : 'bg-surface-container-low text-on-surface-variant border-outline-variant opacity-70';
         return '<div class="inline-flex items-center gap-1 px-2 py-1 rounded border text-xs ' + chipCls + '">' +
-          '<button type="button" data-nb-left="' + idx + '" class="px-1 hover:opacity-75 disabled:opacity-30" ' + (idx === 0 ? 'disabled' : '') + ' title="Sang trái" aria-label="Di chuyển ' + escapeHtml(tk.label) + ' sang trái">◀</button>' +
-          '<button type="button" data-nb-toggle="' + idx + '" class="font-mono font-medium" aria-pressed="' + (tk.enabled ? 'true' : 'false') + '">' + escapeHtml(tk.label) + '</button>' +
-          '<button type="button" data-nb-right="' + idx + '" class="px-1 hover:opacity-75 disabled:opacity-30" ' + (idx === namingRule.tokens.length - 1 ? 'disabled' : '') + ' title="Sang phải" aria-label="Di chuyển ' + escapeHtml(tk.label) + ' sang phải">▶</button>' +
-        '</div>';
+          '<button type="button" data-nb-left="' + idx + '" class="inline-flex items-center justify-center min-w-[28px] min-h-[28px] hover:opacity-75 disabled:opacity-30" ' + (idx === 0 ? 'disabled' : '') + ' title="Sang trái" aria-label="Di chuyển ' + escapeHtml(tk.label) + ' sang trái">◀</button>' +
+          '<button type="button" data-nb-toggle="' + idx + '" class="font-mono font-medium min-h-[28px] px-1" aria-pressed="' + (tk.enabled ? 'true' : 'false') + '">' + escapeHtml(tk.label) + '</button>' +
+          '<button type="button" data-nb-right="' + idx + '" class="inline-flex items-center justify-center min-w-[28px] min-h-[28px] hover:opacity-75 disabled:opacity-30" ' + (idx === namingRule.tokens.length - 1 ? 'disabled' : '') + ' title="Sang phải" aria-label="Di chuyển ' + escapeHtml(tk.label) + ' sang phải">▶</button>' +        '</div>';
       }).join('');
 
       card.innerHTML =
@@ -2120,6 +2142,7 @@
   // Khởi chạy V1.5.1
   initHandbookTree();
   initFloatingChecklist();
+  loadDraft();
   initSandboxViewSwitcher();
   initNamingBuilder();
   initExportTools();
