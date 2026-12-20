@@ -1,5 +1,5 @@
 /* FolderFlow — js/app.js (v1.5.1)
- * Đồng bộ 100% index.html v1.5.1 & css/style.css v1.5.1
+- Đồng bộ 100% index.html v1.5.1 & css/style.css v1.5.1
  */
 (function () {
   // =====================================
@@ -324,7 +324,7 @@
         '<span class="w-2.5 h-2.5 rounded-full ' + dot + ' mt-1 shrink-0" aria-hidden="true"></span>' +
         '<div class="min-w-0">' +
           '<div class="text-xs font-medium text-on-surface">' + escapeHtml(c.label) + '</div>' +
-          '<div class="text-[11px] opacity-85 break-words">' + escapeHtml(c.desc) + '</div>' +
+          '<div class="text-xs opacity-85 break-words">' + escapeHtml(c.desc) + '</div>' +
         '</div>' +
       '</li>';
     }).join('');
@@ -342,7 +342,7 @@
     }
     if (flags.duplicate && it.dupMatches && it.dupMatches.length) {
       var dupList = it.dupMatches.map(function (d) {
-        return '<li class="font-mono text-[11px] break-all">• ' + escapeHtml(d.path) + '</li>';
+        return '<li class="font-mono text-xs break-all">• ' + escapeHtml(d.path) + '</li>';
       }).join('');
       nextSteps.push(
         'Kiểm tra các file trùng dung lượng bên dưới, giữ 1 bản gốc và cân nhắc xóa bản đuôi <code>(1)</code>:' +
@@ -506,7 +506,7 @@
 
       var sendBtn = document.createElement('button');
       sendBtn.type = 'button';
-      sendBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary font-label text-[11px] shrink-0';
+      sendBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary font-label text-xs shrink-0';
       sendBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]" aria-hidden="true">schema</span><span>Đưa khung sang Sandbox</span>';
       sendBtn.addEventListener('click', function () {
         var latestItems = ((currentAnalyzedResult && currentAnalyzedResult.items) || []).filter(function (it) {
@@ -528,8 +528,8 @@
       var isAct = vb.getAttribute('data-audit-view') === currentViewMode;
       vb.setAttribute('aria-pressed', String(isAct));
       vb.className = isAct
-        ? 'px-2.5 py-1 bg-primary text-on-primary font-label text-[11px]'
-        : 'px-2.5 py-1 text-on-surface-variant hover:text-on-surface font-label text-[11px]';
+        ? 'px-2.5 py-1 bg-primary text-on-primary font-label text-xs'
+        : 'px-2.5 py-1 text-on-surface-variant hover:text-on-surface font-label text-xs';
     });
     var activeSearchEl = topBar.querySelector('#audit-search-input');
     if (activeSearchEl && document.activeElement !== activeSearchEl && activeSearchEl.value !== searchQuery) {
@@ -557,7 +557,7 @@
 
     // 2. Thanh ngang thống kê theo cấp C0..C10
     var depthBar = document.createElement('div');
-    depthBar.className = 'flex flex-wrap items-center gap-1 px-2.5 py-1.5 mb-2 rounded bg-surface-container-lowest border border-outline-variant text-[11px]';
+    depthBar.className = 'flex flex-wrap items-center gap-1 px-2.5 py-1.5 mb-2 rounded bg-surface-container-lowest border border-outline-variant text-xs';
 
     var allDepthBtn = document.createElement('button');
     allDepthBtn.type = 'button';
@@ -638,7 +638,7 @@
         col.className = 'w-[220px] shrink-0 flex flex-col gap-1.5 p-2 rounded bg-surface-container-low border border-outline-variant';
 
         var colHead = document.createElement('div');
-        colHead.className = 'flex items-center justify-between text-[11px] font-mono text-on-surface-variant pb-1 border-b border-outline-variant';
+        colHead.className = 'flex items-center justify-between text-xs font-mono text-on-surface-variant pb-1 border-b border-outline-variant';
         colHead.innerHTML = '<span>' + escapeHtml(cfg.label) + '</span><span>' + cfg.items.length + ' folder</span>';
         col.appendChild(colHead);
 
@@ -650,7 +650,7 @@
 
         if (!sliceItems.length) {
           var emptyMsg = document.createElement('p');
-          emptyMsg.className = 'text-[11px] text-on-surface-variant py-4 text-center';
+          emptyMsg.className = 'text-xs text-on-surface-variant py-4 text-center';
           emptyMsg.textContent = 'Không có thư mục con.';
           col.appendChild(emptyMsg);
         } else {
@@ -672,11 +672,11 @@
               '<div class="flex items-center justify-between gap-1.5">' +
                 '<span class="flex items-center gap-1 min-w-0">' +
                   '<span class="material-symbols-outlined text-[15px] shrink-0" aria-hidden="true">folder</span>' +
-                  '<span class="font-mono text-[11px] truncate">' + escapeHtml(f.name) + '</span>' +
+                  '<span class="font-mono text-xs truncate">' + escapeHtml(f.name) + '</span>' +
                 '</span>' +
                 (hasSub ? '<span class="material-symbols-outlined text-[14px] shrink-0" aria-hidden="true">chevron_right</span>' : '') +
               '</div>' +
-              '<div class="flex items-center justify-between text-[10px] opacity-80 font-mono">' +
+              '<div class="flex items-center justify-between text-xs opacity-80 font-mono">' +
                 '<span>C' + f.depth + ' · ' + (f.childCount || 0) + ' mục</span>' +
                 '<span class="w-2 h-2 rounded-full ' + dotColor + '" aria-hidden="true"></span>' +
               '</div>';
@@ -698,7 +698,7 @@
         // Thanh điều hướng ▲ 1–5 / N ▼ + Hiện tất cả
         if (cfg.items.length > 5) {
           var pager = document.createElement('div');
-          pager.className = 'mt-auto pt-1.5 border-t border-outline-variant flex items-center justify-between gap-1 text-[10px] font-mono';
+          pager.className = 'mt-auto pt-1.5 border-t border-outline-variant flex items-center justify-between gap-1 text-xs font-mono';
 
           var navBtns = document.createElement('div');
           navBtns.className = 'flex items-center gap-1';
@@ -771,7 +771,7 @@
     controls.className = 'flex flex-wrap items-center gap-2';
 
     var toggleLabel = document.createElement('label');
-    toggleLabel.className = 'inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-on-surface-variant select-none';
+    toggleLabel.className = 'inline-flex items-center gap-1.5 cursor-pointer text-xs text-on-surface-variant select-none';
     var toggleCb = document.createElement('input');
     toggleCb.type = 'checkbox';
     toggleCb.checked = !!auditPrefs.ignoreRootCheck;
@@ -799,8 +799,8 @@
       var active = currentFilter === opt[0];
       b.setAttribute('aria-pressed', String(active));
       b.className = active
-        ? 'px-2 py-1 rounded bg-primary text-on-primary font-label text-[11px]'
-        : 'px-2 py-1 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-label text-[11px]';
+        ? 'px-2 py-1 rounded bg-primary text-on-primary font-label text-xs'
+        : 'px-2 py-1 rounded bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:border-primary font-label text-xs';
       b.textContent = opt[1];
       b.addEventListener('click', function () {
         currentFilter = opt[0];
@@ -831,7 +831,7 @@
       var icon = it.type === 'folder' ? 'folder' : 'description';
       var isSel = !!(keepSelectedId && it.id === keepSelectedId);
       var errBadge = it.errors.length > 1
-        ? '<span class="px-1.5 py-0.5 rounded bg-error-tint text-on-error-container font-mono text-[10px] shrink-0">' + it.errors.length + ' lỗi</span>'
+        ? '<span class="px-1.5 py-0.5 rounded bg-error-tint text-on-error-container font-mono text-xs shrink-0">' + it.errors.length + ' lỗi</span>'
         : '';
 
       var btn = document.createElement('button');
@@ -847,8 +847,8 @@
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0">' +
           errBadge +
-          '<span class="font-mono text-[10px] text-on-surface-variant">C' + it.depth + '</span>' +
-          (it.type !== 'folder' ? '<span class="font-mono text-[10px] text-on-surface-variant">' + safeFormatBytes(it.size) + '</span>' : '') +
+          '<span class="font-mono text-xs text-on-surface-variant">C' + it.depth + '</span>' +
+          (it.type !== 'folder' ? '<span class="font-mono text-xs text-on-surface-variant">' + safeFormatBytes(it.size) + '</span>' : '') +
           '<span class="w-2 h-2 rounded-full ' + dotClass + '" aria-hidden="true"></span>' +
         '</div>';
 
@@ -1031,7 +1031,7 @@
       errorsEl.innerHTML = data.errors.map(function (err) {
         return '<li class="flex items-start gap-2 p-2.5 rounded bg-error-tint border border-error-container">' +
           '<span class="material-symbols-outlined text-[16px] text-error-dot mt-0.5 shrink-0" aria-hidden="true">close</span>' +
-          '<span class="font-body text-body-sm text-on-error-container" data-design-text-token="body-sm">' + escapeHtml(err) + '</span>' +
+          '<span class="font-body text-body-sm text-on-error-container">' + escapeHtml(err) + '</span>' +
           '</li>';
       }).join('');
     }
@@ -1209,21 +1209,21 @@
           '<span class="material-symbols-outlined text-[16px] text-outline cursor-grab shrink-0" aria-hidden="true">drag_indicator</span>' +
           '<span class="w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>' +
           '<span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: \'FILL\' 1;" aria-hidden="true">folder</span>' +
-          '<input type="text" value="' + escapeHtml(name) + '" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none" />' +
+          '<input type="text" value="' + escapeHtml(name) + '" aria-label="Tên thư mục" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-mono text-mono-sm text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" />' +
         '</div>' +
       '</td>' +
       '<td class="py-2 px-3">' +
-        '<input type="text" value="' + escapeHtml(note) + '" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none" />' +
+        '<input type="text" value="' + escapeHtml(note) + '" aria-label="Ghi chú nội dung" class="w-full bg-transparent border border-transparent hover:border-outline-variant focus:border-primary focus:bg-surface-container-lowest rounded-sm px-1.5 py-1 font-body text-body-sm text-on-surface-variant focus:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" />' +
       '</td>' +
       '<td class="py-2 px-3">' +
-        '<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm" data-design-text-token="label-sm">' + escapeHtml(owner) + '</span>' +
+        '<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm">' + escapeHtml(owner) + '</span>' +
       '</td>' +
       '<td class="py-2 pl-3 pr-4">' +
         '<div class="flex items-center justify-end gap-1">' +
-          '<button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">' +
+          '<button type="button" title="Thêm thư mục con" aria-label="Thêm thư mục con" class="btn-add-child inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">' +
             '<span class="material-symbols-outlined text-[17px]" aria-hidden="true">add</span>' +
           '</button>' +
-          '<button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-7 h-7 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">' +
+          '<button type="button" title="Xóa dòng" aria-label="Xóa dòng" class="btn-delete-row inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:bg-error-tint hover:text-error-dot transition-colors duration-state-change ease-state-change">' +
             '<span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_outline</span>' +
           '</button>' +
         '</div>' +
@@ -1375,7 +1375,7 @@
     bar.className = 'flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-outline-variant bg-surface-container-low/60 text-xs';
 
     var label = document.createElement('span');
-    label.className = 'text-on-surface-variant font-label text-[11px]';
+    label.className = 'text-on-surface-variant font-label text-xs';
     label.textContent = 'Góc nhìn cấu trúc Sandbox:';
     bar.appendChild(label);
 
@@ -1401,8 +1401,8 @@
         var act = sandboxViewMode === opt[0];
         b.setAttribute('aria-pressed', String(act));
         b.className = act
-          ? 'px-3 py-1 bg-primary text-on-primary font-label text-[11px]'
-          : 'px-3 py-1 text-on-surface-variant hover:text-on-surface font-label text-[11px]';
+          ? 'px-3 py-1 bg-primary text-on-primary font-label text-xs'
+          : 'px-3 py-1 text-on-surface-variant hover:text-on-surface font-label text-xs';
         b.textContent = opt[1];
         b.addEventListener('click', function () {
           sandboxViewMode = opt[0];
@@ -1452,7 +1452,7 @@
         col.className = 'w-[215px] shrink-0 flex flex-col gap-1.5 p-2 rounded bg-surface-container-low border border-outline-variant';
 
         var head = document.createElement('div');
-        head.className = 'text-[11px] font-mono text-on-surface-variant pb-1 border-b border-outline-variant truncate';
+        head.className = 'text-xs font-mono text-on-surface-variant pb-1 border-b border-outline-variant truncate';
         head.title = cfg.title;
         head.textContent = cfg.title;
         col.appendChild(head);
@@ -1473,11 +1473,11 @@
             '<div class="flex items-center justify-between gap-1">' +
               '<span class="flex items-center gap-1 min-w-0">' +
                 '<span class="material-symbols-outlined text-[15px] shrink-0" aria-hidden="true">folder</span>' +
-                '<span class="font-mono text-[11px] truncate">' + escapeHtml(item.name || '(Chưa đặt tên)') + '</span>' +
+                '<span class="font-mono text-xs truncate">' + escapeHtml(item.name || '(Chưa đặt tên)') + '</span>' +
               '</span>' +
               (hasKids ? '<span class="material-symbols-outlined text-[14px] shrink-0" aria-hidden="true">chevron_right</span>' : '') +
             '</div>' +
-            '<div class="flex items-center justify-between text-[10px] opacity-80">' +
+            '<div class="flex items-center justify-between text-xs opacity-80">' +
               '<span>' + escapeHtml(item.owner) + '</span>' +
               '<span class="font-mono">C' + (item.level + 1) + '</span>' +
             '</div>';
@@ -1497,7 +1497,7 @@
       var side = document.createElement('div');
       side.className = 'w-full lg:w-[270px] shrink-0 flex flex-col gap-2 p-3 rounded bg-surface-container-lowest border border-outline-variant';
       side.innerHTML =
-        '<div class="text-[11px] font-mono text-primary uppercase">Chỉnh sửa nhánh · Cấp ' + (activeRow.level + 1) + '</div>' +
+        '<div class="text-xs font-mono text-primary uppercase">Chỉnh sửa nhánh · Cấp ' + (activeRow.level + 1) + '</div>' +
         '<label class="flex flex-col gap-1 text-xs">' +
           '<span class="text-on-surface-variant">Tên thư mục / file</span>' +
           '<input id="sb-edit-name" type="text" value="' + escapeHtml(activeRow.name) + '" class="px-2 py-1.5 rounded border border-outline-variant font-mono text-xs bg-surface-container-low focus:outline-none focus:border-primary" />' +
@@ -1762,9 +1762,9 @@
         '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-outline-variant">' +
           '<div>' +
             '<h3 class="font-title text-title-sm text-on-surface">Quy tắc đặt tên (Naming Builder)</h3>' +
-            '<p class="text-[11px] text-on-surface-variant">Bấm vào thẻ để bật/tắt, dùng ◀ ▶ để đổi thứ tự. Áp dụng tự động sang cột phải tab Phân tích Drive.</p>' +
+            '<p class="text-xs text-on-surface-variant">Bấm vào thẻ để bật/tắt, dùng ◀ ▶ để đổi thứ tự. Áp dụng tự động sang cột phải tab Phân tích Drive.</p>' +
           '</div>' +
-          '<button id="nb-reset-btn" type="button" class="px-2.5 py-1 rounded border border-outline-variant text-[11px] text-on-surface-variant hover:border-primary">Mặc định VN</button>' +
+          '<button id="nb-reset-btn" type="button" class="px-2.5 py-1 rounded border border-outline-variant text-xs text-on-surface-variant hover:border-primary">Mặc định VN</button>' +
         '</div>' +
         '<div class="flex flex-wrap items-center gap-2 mb-3">' + tokensHtml + '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3 text-xs">' +
@@ -1789,7 +1789,7 @@
           '</label>' +
         '</div>' +
         '<div class="p-2.5 rounded bg-surface-container-low border border-outline-variant flex flex-wrap items-center justify-between gap-2">' +
-          '<span class="text-[11px] text-on-surface-variant">Xem trước từ <code>Bao_cao_su_kien_final (1).pdf</code>:</span>' +
+          '<span class="text-xs text-on-surface-variant">Xem trước từ <code>Bao_cao_su_kien_final (1).pdf</code>:</span>' +
           '<code id="nb-preview-code" class="font-mono text-xs text-primary font-medium break-all">' + escapeHtml(preview) + '</code>' +
         '</div>';
 
@@ -2015,7 +2015,7 @@
         '<div class="flex items-center justify-between px-4 py-3 border-b border-outline-variant bg-surface-container-low">' +
           '<div>' +
             '<h3 id="ff-exp-title" class="font-title text-title-sm text-on-surface">Xuất báo cáo & AutoOrganize [PRE]</h3>' +
-            '<p class="text-[11px] text-on-surface-variant">Xử lý hoàn toàn trên trình duyệt của bạn (V1.5.1).</p>' +
+            '<p class="text-xs text-on-surface-variant">Xử lý hoàn toàn trên trình duyệt của bạn (V1.5.1).</p>' +
           '</div>' +
           '<button id="ff-exp-close" type="button" class="px-2 py-1 rounded border border-outline-variant text-xs hover:border-primary">Đóng</button>' +
         '</div>' +
@@ -2023,22 +2023,22 @@
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
             '<button id="ff-btn-csv" type="button" ' + (hasAudit ? '' : 'disabled ') + 'class="px-3 py-2 rounded border border-outline-variant bg-surface-container-low hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-left">' +
               '<div class="font-medium text-on-surface">Tải bảng CSV (.csv)</div>' +
-              '<div class="text-[11px] text-on-surface-variant">' + (hasAudit ? ('Gồm ' + currentAnalyzedResult.items.length + ' mục kèm Tên gợi ý V1.4') : 'Cần nạp file JSON ở Phân tích Drive trước') + '</div>' +
+              '<div class="text-xs text-on-surface-variant">' + (hasAudit ? ('Gồm ' + currentAnalyzedResult.items.length + ' mục kèm Tên gợi ý V1.4') : 'Cần nạp file JSON ở Phân tích Drive trước') + '</div>' +
             '</button>' +
             '<button id="ff-btn-md" type="button" ' + (hasAudit ? '' : 'disabled ') + 'class="px-3 py-2 rounded border border-outline-variant bg-surface-container-low hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed text-left">' +
               '<div class="font-medium text-on-surface">Tải báo cáo Markdown (.md)</div>' +
-              '<div class="text-[11px] text-on-surface-variant">' + (hasAudit ? 'Tóm tắt điểm & Top 50 mục cần sửa' : 'Cần nạp file JSON ở Phân tích Drive trước') + '</div>' +
+              '<div class="text-xs text-on-surface-variant">' + (hasAudit ? 'Tóm tắt điểm & Top 50 mục cần sửa' : 'Cần nạp file JSON ở Phân tích Drive trước') + '</div>' +
             '</button>' +
           '</div>' +
           '<div class="pt-2 border-t border-outline-variant flex flex-col gap-1.5">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<span class="font-medium text-on-surface">Google Apps Script từ Bảng thử nghiệm (DRY_RUN = true)</span>' +
               '<div class="flex items-center gap-1.5">' +
-                '<button id="ff-btn-copy-gs" type="button" class="px-2.5 py-1 rounded bg-primary text-on-primary text-[11px]">Copy Script</button>' +
-                '<button id="ff-btn-dl-gs" type="button" class="px-2.5 py-1 rounded border border-outline-variant text-[11px] hover:border-primary">Tải .gs</button>' +
+                '<button id="ff-btn-copy-gs" type="button" class="px-2.5 py-1 rounded bg-primary text-on-primary text-xs">Copy Script</button>' +
+                '<button id="ff-btn-dl-gs" type="button" class="px-2.5 py-1 rounded border border-outline-variant text-xs hover:border-primary">Tải .gs</button>' +
               '</div>' +
             '</div>' +
-            '<textarea id="ff-gs-preview" readonly aria-label="Xem trước Google Apps Script" rows="10" class="w-full p-2.5 rounded border border-outline-variant bg-surface-container-low font-mono text-[11px] leading-relaxed">' + escapeHtml(scriptPreview) + '</textarea>' +
+            '<textarea id="ff-gs-preview" readonly aria-label="Xem trước Google Apps Script" rows="10" class="w-full p-2.5 rounded border border-outline-variant bg-surface-container-low font-mono text-xs leading-relaxed">' + escapeHtml(scriptPreview) + '</textarea>' +
           '</div>' +
         '</div>' +
       '</div>';
